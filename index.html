@@ -5,63 +5,121 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Scan Barcode – VERTICAL WMS KAPUK</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0b14;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(10,10,20,.75);z-index:5}
-.top b{flex:1;font-size:15px}.top small{display:block;font-weight:400;color:#aab;font-size:12px}
-button{border:0;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;color:#fff;background:#3b3b5c}
-button.pri{background:linear-gradient(90deg,#6366f1,#8b5cf6)}
-#reader{margin-top:64px;width:100%;max-width:640px;margin-left:auto;margin-right:auto}
-#reader video{width:100%!important;border-radius:0}
-.bot{position:fixed;bottom:0;left:0;right:0;padding:14px;display:flex;gap:10px;justify-content:center;background:rgba(10,10,20,.75);z-index:5;flex-wrap:wrap}
-#msg{position:fixed;left:12px;right:12px;bottom:84px;text-align:center;font-size:14px;z-index:6}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,0,0,.55);z-index:5}
+.top b{flex:1;font-size:15px}.top small{display:block;font-weight:400;color:#bbc;font-size:12px}
+button{border:0;border-radius:12px;padding:10px 13px;font-size:14px;font-weight:600;color:#fff;background:rgba(60,60,92,.9)}
+button.on{background:#f59e0b;color:#111}button.pri{background:linear-gradient(90deg,#6366f1,#8b5cf6)}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#reader{position:fixed;inset:0;display:none}#reader video{position:static;width:100%!important;height:auto!important}
+.frame{position:fixed;left:50%;top:50%;width:min(86vw,420px);height:min(34vh,190px);transform:translate(-50%,-50%);border:3px solid #22c55e;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);z-index:3;pointer-events:none}
+.frame:after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ef4444;box-shadow:0 0 8px #ef4444;animation:sc 1.4s ease-in-out infinite alternate}
+@keyframes sc{from{transform:translateY(-70px)}to{transform:translateY(70px)}}
+.frame.ok{border-color:#3b82f6}
+.bot{position:fixed;bottom:0;left:0;right:0;padding:12px;display:flex;gap:8px;justify-content:center;background:rgba(0,0,0,.55);z-index:5;flex-wrap:wrap}
+#msg{position:fixed;left:12px;right:12px;bottom:76px;text-align:center;font-size:14px;z-index:6;text-shadow:0 1px 3px #000}
 #hasil{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b14;z-index:9;padding:20px;text-align:center}
 #hasil .kode{font-size:26px;font-weight:700;word-break:break-all;background:#1d1d33;padding:14px 18px;border-radius:12px}
 </style>
 </head>
 <body>
-<div class="top"><b>Scan barcode<small id="lbl">VERTICAL WMS KAPUK</small></b><button id="torch" style="display:none">🔦</button><button onclick="tutup()">✕ Tutup</button></div>
+<video id="v" playsinline muted autoplay></video>
 <div id="reader"></div>
+<div class="frame" id="fr"></div>
+<div class="top"><b>Scan barcode<small id="lbl">VERTICAL WMS KAPUK</small></b><button onclick="tutup()">✕ Tutup</button></div>
 <div id="msg">Menyiapkan kamera…</div>
-<div class="bot"><button id="flip">🔄 Ganti kamera</button></div>
+<div class="bot"><button id="torch" style="display:none">🔦 Senter</button><button id="zoom" style="display:none">🔍 2x</button><button id="flip">🔄 Kamera</button></div>
 <div id="hasil"><div>Terbaca:</div><div class="kode" id="kode"></div><div id="hint" style="color:#aab;font-size:14px"></div><div style="display:flex;gap:10px"><button class="pri" onclick="salin()">📋 Salin</button><button onclick="lagi()">Scan lagi</button><button onclick="tutup()">Tutup</button></div></div>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
-var Q = new URLSearchParams(location.search), ORIGIN = Q.get('o') || '*', TARGET = Q.get('t') || '', sc = null, cams = [], ci = -1, done = false;
+var Q = new URLSearchParams(location.search), ORIGIN = Q.get('o') || '*', TARGET = Q.get('t') || '';
+var V = document.getElementById('v'), stream = null, track = null, det = null, done = false, busy = false, camIdx = -1, cams = [], lib = null, zoomOn = false, torchOn = false;
+var FMT = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'itf', 'codabar', 'qr_code', 'data_matrix'];
 if (Q.get('l')) document.getElementById('lbl').textContent = Q.get('l');
 function $(i){ return document.getElementById(i); }
-function tutup(){ try { if (sc) sc.stop().catch(function(){}); } catch(e){} window.close(); setTimeout(function(){ $('msg').textContent = 'Silakan tutup tab ini dan kembali ke web WMS.'; }, 300); }
+function msg(t){ $('msg').innerHTML = t; }
+function stopAll(){ try { if (stream) stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} try { if (lib) lib.stop().catch(function(){}); } catch(e){} }
+function tutup(){ stopAll(); window.close(); setTimeout(function(){ msg('Silakan tutup tab ini dan kembali ke web WMS.'); }, 300); }
 function kirim(code){
-  var ok = false;
-  try { if (window.opener && !window.opener.closed) { window.opener.postMessage({ type: 'wms-scan', code: code, t: TARGET }, ORIGIN); ok = true; } } catch(e){}
-  return ok;
+  try { if (window.opener && !window.opener.closed) { window.opener.postMessage({ type: 'wms-scan', code: code, t: TARGET }, ORIGIN); return true; } } catch(e){}
+  return false;
 }
+function beep(){ try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1800; g.gain.value = .15; o.connect(g); g.connect(c.destination); o.start(); setTimeout(function(){ o.stop(); c.close(); }, 90); } catch(e){} }
 function hasil(text){
   if (done) return; done = true;
   var code = String(text).trim();
-  if (navigator.vibrate) navigator.vibrate(90);
-  try { sc.pause(true); } catch(e){}
-  if (kirim(code)) { $('msg').textContent = '✔ ' + code + ' terkirim'; setTimeout(tutup, 250); return; }
+  if (navigator.vibrate) navigator.vibrate(80); beep(); $('fr').classList.add('ok');
+  if (kirim(code)) { msg('✔ ' + code); stopAll(); setTimeout(tutup, 120); return; }
   $('kode').textContent = code; $('hint').textContent = 'Web WMS tidak terhubung. Salin kode lalu tempel di kolom scan.';
   $('hasil').style.display = 'flex';
 }
 function salin(){ var t = $('kode').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ $('hint').textContent = 'Tersalin ✔'; }, function(){ $('hint').textContent = 'Tekan lama kode untuk menyalin.'; }); }
-function lagi(){ done = false; $('hasil').style.display = 'none'; try { sc.resume(); } catch(e){ mulai(); } }
-function mulai(){
-  var F = Html5QrcodeSupportedFormats;
-  sc = sc || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-  var cam = ci >= 0 && cams[ci] ? { deviceId: { exact: cams[ci].id } } : { facingMode: 'environment' };
-  sc.start(cam, { fps: 15, qrbox: function(w, h){ return { width: Math.round(w * .9), height: Math.round(Math.min(h * .6, w * .5)) }; } }, hasil, function(){})
-    .then(function(){ $('msg').textContent = 'Arahkan barcode ke dalam kotak'; senter(); })
-    .catch(function(e){ $('msg').innerHTML = '⚠ Kamera tidak bisa dibuka: ' + String(e).replace(/</g, '&lt;') + '<br>Izinkan kamera untuk situs ini lalu muat ulang.'; });
+function lagi(){ done = false; $('hasil').style.display = 'none'; $('fr').classList.remove('ok'); mulai(); }
+
+/* ---------- jalur cepat: BarcodeDetector bawaan HP (Android Chrome) ---------- */
+function bisaNative(){
+  if (!('BarcodeDetector' in window)) return Promise.resolve(false);
+  return BarcodeDetector.getSupportedFormats().then(function(f){
+    var pakai = FMT.filter(function(x){ return f.indexOf(x) >= 0; });
+    if (!pakai.length) return false;
+    det = new BarcodeDetector({ formats: pakai }); return true;
+  }).catch(function(){ return false; });
 }
-function senter(){
-  try { var c = sc.getRunningTrackCapabilities && sc.getRunningTrackCapabilities(); if (c && c.torch) { var on = false, b = $('torch'); b.style.display = '';
-    b.onclick = function(){ on = !on; sc.applyVideoConstraints({ advanced: [{ torch: on }] }).catch(function(){}); }; } } catch(e){}
+function bukaKamera(){
+  var vc = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  if (camIdx >= 0 && cams[camIdx]) vc.deviceId = { exact: cams[camIdx].deviceId }; else vc.facingMode = { ideal: 'environment' };
+  return navigator.mediaDevices.getUserMedia({ video: vc, audio: false }).then(function(s){
+    stream = s; track = s.getVideoTracks()[0]; V.srcObject = s;
+    return V.play().catch(function(){});
+  }).then(function(){ fitur(); });
+}
+function fitur(){
+  var cap = {}; try { cap = track.getCapabilities ? track.getCapabilities() : {}; } catch(e){}
+  var adv = {};
+  if (cap.focusMode && cap.focusMode.indexOf('continuous') >= 0) adv.focusMode = 'continuous';
+  if (Object.keys(adv).length) track.applyConstraints({ advanced: [adv] }).catch(function(){});
+  if (cap.torch) { $('torch').style.display = ''; $('torch').onclick = function(){ torchOn = !torchOn; this.classList.toggle('on', torchOn); track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(function(){}); }; }
+  if (cap.zoom && cap.zoom.max >= 2) { $('zoom').style.display = ''; $('zoom').onclick = function(){ zoomOn = !zoomOn; this.classList.toggle('on', zoomOn); track.applyConstraints({ advanced: [{ zoom: zoomOn ? Math.min(2, cap.zoom.max) : Math.max(1, cap.zoom.min || 1) }] }).catch(function(){}); }; }
+}
+function loopNative(){
+  if (done) return;
+  if (!busy && V.readyState >= 2) {
+    busy = true;
+    det.detect(V).then(function(r){ busy = false; if (r && r.length && r[0].rawValue) hasil(r[0].rawValue); })
+      .catch(function(){ busy = false; });
+  }
+  (V.requestVideoFrameCallback ? V.requestVideoFrameCallback.bind(V) : requestAnimationFrame)(loopNative);
+}
+
+/* ---------- cadangan: html5-qrcode (iPhone / browser tanpa BarcodeDetector) ---------- */
+function pakaiLib(){
+  V.style.display = 'none'; $('reader').style.display = 'block';
+  var go = function(){
+    var F = Html5QrcodeSupportedFormats;
+    lib = lib || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    var cam = camIdx >= 0 && cams[camIdx] ? { deviceId: { exact: cams[camIdx].deviceId } } : { facingMode: 'environment' };
+    lib.start(cam, { fps: 25, disableFlip: true, qrbox: function(w, h){ return { width: Math.round(w * .9), height: Math.round(Math.min(h * .5, w * .45)) }; }, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }, hasil, function(){})
+      .then(function(){ msg('Arahkan barcode ke kotak'); }).catch(gagal);
+  };
+  if (window.Html5Qrcode) return go();
+  var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'; s.onload = go; s.onerror = function(){ msg('⚠ Pembaca barcode gagal dimuat. Cek internet.'); }; document.head.appendChild(s);
+}
+function gagal(e){ msg('⚠ Kamera tidak bisa dibuka: ' + String(e && e.name || e).replace(/</g, '&lt;') + '<br>Izinkan kamera untuk situs ini lalu muat ulang.'); }
+function mulai(){
+  done = false; busy = false;
+  bisaNative().then(function(ok){
+    if (!ok) return pakaiLib();
+    return bukaKamera().then(function(){ msg('Arahkan barcode ke kotak'); loopNative(); }).catch(gagal);
+  });
 }
 $('flip').onclick = function(){
-  Html5Qrcode.getCameras().then(function(c){ cams = c || []; if (cams.length < 2) return; ci = (ci + 1) % cams.length; sc.stop().then(mulai, mulai); });
+  navigator.mediaDevices.enumerateDevices().then(function(d){
+    cams = d.filter(function(x){ return x.kind === 'videoinput'; }); if (cams.length < 2) return;
+    camIdx = (camIdx + 1) % cams.length; stopAll(); lib = null; done = false; mulai();
+  });
 };
-window.addEventListener('load', mulai);
+V.addEventListener('click', function(){ if (!track) return; try { track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).then(function(){ return track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); }).catch(function(){}); } catch(e){} });
+document.addEventListener('visibilitychange', function(){ if (document.hidden) { stopAll(); lib = null; } else if (!done) mulai(); });
+mulai();
 </script>
 </body>
 </html>
