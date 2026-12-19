@@ -66,7 +66,7 @@ input:focus{outline:2px solid #bfd3ff;border-color:var(--pri)}
 
 <div id="vApp" class="hide">
   <div class="top"><div class="r"><div style="flex:1"><b>Counting</b><small id="hInfo">–</small></div>
-    <button class="sm" id="bAdd">＋ SKU</button><button class="sm" id="bSync" title="Antrean offline">⏳ 0</button><button class="sm" id="bOut">Keluar</button></div>
+    <a class="sm hide" id="bDash" href="../dashboard/" style="background:rgba(255,255,255,.18);color:#fff;border-radius:12px;padding:6px 10px;font-size:13px;font-weight:700;text-decoration:none">📊</a><button class="sm" id="bAdd">＋ SKU</button><button class="sm" id="bSync" title="Antrean offline">⏳ 0</button><button class="sm" id="bOut">Keluar</button></div>
     <div class="bar"><i id="hBar" style="width:0"></i></div></div>
   <div id="offBar" class="off hide">📴 Offline — hasil hitung disimpan di HP dan dikirim otomatis saat sinyal kembali</div>
   <div class="wrap">
@@ -132,6 +132,7 @@ function inF(it, f){ var st = stOf(it); return f === 'semua' || (f === 'belum' &
 function render(){
   var n = {}, done = 0; F.forEach(function(f){ n[f[0]] = S.items.filter(function(it){ return inF(it, f[0]); }).length; });
   done = n.sudah; $('hBar').style.width = (S.items.length ? Math.round(done / S.items.length * 100) : 0) + '%';
+  $('bDash').classList.toggle('hide', !(S.me && /^(superadmin|supervisor)$/.test(S.me.role)));
   $('hInfo').textContent = (S.me ? S.me.nama : '') + ' · ' + (S.tgl || '-') + ' · ' + done + '/' + S.items.length + ' baris';
   $('chips').innerHTML = F.map(function(f){ return '<button class="' + (S.f === f[0] ? 'on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + n[f[0]] + '</span></button>'; }).join('');
   var q = up(S.q), L = S.items.filter(function(it){ return inF(it, S.f) && (!q || (up(it.rak) + ' ' + up(it.sku) + ' ' + up(it.gtin) + ' ' + up(it.gtin_in) + ' ' + up(it.judul)).indexOf(q) >= 0); });
