@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.0.0';
+var APP_VER = '1.0.1';
 
 var S = { token: null, me: null, tab: 'home', home: null, queue: [], cnt: { items: [], f: 'belum', q: '' }, inb: null, ib: { seg: 'rcv', po: '', q: '' }, grn: null, gr: { cur: '' }, sw: null, sx: { sesi: '', rak: '', items: {}, order: [], sistem: [], dirty: 0 } };
 
@@ -295,7 +295,7 @@ function pgInb(fresh){
   var g = ls('wk_grn'); if (g && !S.grn) S.grn = g;
   if (S.inb || S.grn) ibRender();
   Promise.all([call('inb_data').then(function(d){ S.inb = d; ls('wk_inb', d); }), call('grn_data').then(function(d){ S.grn = d; ls('wk_grn', d); }).catch(function(){})])
-    .then(function(){ if (S.tab === 'inb') ibRender(); })
+    .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb') ibRender(); })
     .catch(function(e){ if (S.tab === 'inb' && !S.inb) $('iBody').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; else toast('Pakai data terakhir: ' + e.message, 4000); });
 }
 function ibPos(){ return (S.inb && S.inb.pos) || []; }
@@ -306,6 +306,7 @@ function ibRender(){
   var rcvN = ibPos().filter(function(p){ return !p.tutup && ibLines(p.po).some(function(l){ return !lDone(l); }); }).length;
   var putN = ibLines().filter(function(l){ return l.good > l.put; }).length;
   var grnN = ((S.grn && S.grn.tasks) || []).length;
+  setTitle('Inbound', 'Diperbarui ' + (S.inbAt || new Date()).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' · otomatis tiap 20 dtk');
   $('iSeg').innerHTML = [['rcv', 'Receiving', rcvN], ['put', 'Putaway', putN], ['grn', 'Validasi GRN', grnN]].map(function(s){ return '<button data-s="' + s[0] + '" class="' + (S.ib.seg === s[0] ? 'on' : '') + '">' + s[1] + '<span class="n">' + s[2] + '</span></button>'; }).join('');
   if (S.ib.seg === 'grn') return grnRender();
   if (!S.inb) { $('iBody').innerHTML = loading(); return; }
@@ -645,6 +646,12 @@ window.addEventListener('popstate', function(){
 });
 history.pushState(null, '');
 
+/* ---------- Inbound: ambil data terbaru tiap 20 detik (receiving di Sheet ikut muncul ±1 menit) ---------- */
+function inbRefresh(){
+  Promise.all([call('inb_data').then(function(d){ S.inb = d; ls('wk_inb', d); }), call('grn_data').then(function(d){ S.grn = d; ls('wk_grn', d); }).catch(function(){})])
+    .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb' && !$('modalRoot').innerHTML && !CM.st && !CM.lib && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) ibRender(); }).catch(function(){});
+}
+setInterval(function(){ if (!document.hidden && S.token && S.tab === 'inb') inbRefresh(); }, 20000);
 /* ---------- segarkan data tiap 60 detik saat halaman terbuka ---------- */
 setInterval(function(){
   if (document.hidden || !S.token || $('modalRoot').innerHTML || CM.st || CM.lib) return;
