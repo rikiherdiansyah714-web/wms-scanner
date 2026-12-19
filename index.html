@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Scan Barcode – VERTICAL WMS KAPUK</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0b14;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.top{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(10,10,20,.75);z-index:5}
+.top b{flex:1;font-size:15px}.top small{display:block;font-weight:400;color:#aab;font-size:12px}
+button{border:0;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;color:#fff;background:#3b3b5c}
+button.pri{background:linear-gradient(90deg,#6366f1,#8b5cf6)}
+#reader{margin-top:64px;width:100%;max-width:640px;margin-left:auto;margin-right:auto}
+#reader video{width:100%!important;border-radius:0}
+.bot{position:fixed;bottom:0;left:0;right:0;padding:14px;display:flex;gap:10px;justify-content:center;background:rgba(10,10,20,.75);z-index:5;flex-wrap:wrap}
+#msg{position:fixed;left:12px;right:12px;bottom:84px;text-align:center;font-size:14px;z-index:6}
+#hasil{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b0b14;z-index:9;padding:20px;text-align:center}
+#hasil .kode{font-size:26px;font-weight:700;word-break:break-all;background:#1d1d33;padding:14px 18px;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="top"><b>Scan barcode<small id="lbl">VERTICAL WMS KAPUK</small></b><button id="torch" style="display:none">🔦</button><button onclick="tutup()">✕ Tutup</button></div>
+<div id="reader"></div>
+<div id="msg">Menyiapkan kamera…</div>
+<div class="bot"><button id="flip">🔄 Ganti kamera</button></div>
+<div id="hasil"><div>Terbaca:</div><div class="kode" id="kode"></div><div id="hint" style="color:#aab;font-size:14px"></div><div style="display:flex;gap:10px"><button class="pri" onclick="salin()">📋 Salin</button><button onclick="lagi()">Scan lagi</button><button onclick="tutup()">Tutup</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+var Q = new URLSearchParams(location.search), ORIGIN = Q.get('o') || '*', TARGET = Q.get('t') || '', sc = null, cams = [], ci = -1, done = false;
+if (Q.get('l')) document.getElementById('lbl').textContent = Q.get('l');
+function $(i){ return document.getElementById(i); }
+function tutup(){ try { if (sc) sc.stop().catch(function(){}); } catch(e){} window.close(); setTimeout(function(){ $('msg').textContent = 'Silakan tutup tab ini dan kembali ke web WMS.'; }, 300); }
+function kirim(code){
+  var ok = false;
+  try { if (window.opener && !window.opener.closed) { window.opener.postMessage({ type: 'wms-scan', code: code, t: TARGET }, ORIGIN); ok = true; } } catch(e){}
+  return ok;
+}
+function hasil(text){
+  if (done) return; done = true;
+  var code = String(text).trim();
+  if (navigator.vibrate) navigator.vibrate(90);
+  try { sc.pause(true); } catch(e){}
+  if (kirim(code)) { $('msg').textContent = '✔ ' + code + ' terkirim'; setTimeout(tutup, 250); return; }
+  $('kode').textContent = code; $('hint').textContent = 'Web WMS tidak terhubung. Salin kode lalu tempel di kolom scan.';
+  $('hasil').style.display = 'flex';
+}
+function salin(){ var t = $('kode').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function(){ $('hint').textContent = 'Tersalin ✔'; }, function(){ $('hint').textContent = 'Tekan lama kode untuk menyalin.'; }); }
+function lagi(){ done = false; $('hasil').style.display = 'none'; try { sc.resume(); } catch(e){ mulai(); } }
+function mulai(){
+  var F = Html5QrcodeSupportedFormats;
+  sc = sc || new Html5Qrcode('reader', { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.QR_CODE], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+  var cam = ci >= 0 && cams[ci] ? { deviceId: { exact: cams[ci].id } } : { facingMode: 'environment' };
+  sc.start(cam, { fps: 15, qrbox: function(w, h){ return { width: Math.round(w * .9), height: Math.round(Math.min(h * .6, w * .5)) }; } }, hasil, function(){})
+    .then(function(){ $('msg').textContent = 'Arahkan barcode ke dalam kotak'; senter(); })
+    .catch(function(e){ $('msg').innerHTML = '⚠ Kamera tidak bisa dibuka: ' + String(e).replace(/</g, '&lt;') + '<br>Izinkan kamera untuk situs ini lalu muat ulang.'; });
+}
+function senter(){
+  try { var c = sc.getRunningTrackCapabilities && sc.getRunningTrackCapabilities(); if (c && c.torch) { var on = false, b = $('torch'); b.style.display = '';
+    b.onclick = function(){ on = !on; sc.applyVideoConstraints({ advanced: [{ torch: on }] }).catch(function(){}); }; } } catch(e){}
+}
+$('flip').onclick = function(){
+  Html5Qrcode.getCameras().then(function(c){ cams = c || []; if (cams.length < 2) return; ci = (ci + 1) % cams.length; sc.stop().then(mulai, mulai); });
+};
+window.addEventListener('load', mulai);
+</script>
+</body>
+</html>
