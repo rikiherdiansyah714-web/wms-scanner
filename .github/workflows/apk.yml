@@ -1,0 +1,59 @@
+# Membangun APK "WMS KAPUK" otomatis setiap ada perubahan di folder android/,
+# lalu menaruhnya di halaman Releases (tag apk-terbaru) supaya bisa diunduh dari HP:
+# https://github.com/rikiherdiansyah714-web/wms-scanner/releases/latest
+name: Build APK WMS KAPUK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      # kunci tanda tangan dipakai ulang supaya update APK tidak perlu hapus aplikasi lama
+      - name: Kunci tanda tangan (debug keystore)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: wmskapuk-keystore-v1
+
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Siapkan file
+        run: cp android/app/build/outputs/apk/release/app-release.apk WMS-KAPUK.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WMS-KAPUK-apk
+          path: WMS-KAPUK.apk
+
+      - name: Terbitkan di Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-terbaru
+          name: WMS KAPUK (APK terbaru)
+          make_latest: true
+          body: |
+            Aplikasi Android WMS KAPUK – Counting, Receiving, Putaway, Validasi GRN, Sweeping.
+            Unduh **WMS-KAPUK.apk** di bawah, buka file-nya di HP, izinkan "Install dari sumber ini".
+            Build #${{ github.run_number }} · ${{ github.sha }}
+          files: WMS-KAPUK.apk
