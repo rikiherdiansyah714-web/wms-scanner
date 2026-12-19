@@ -131,7 +131,7 @@ function render(){
       (it.pend ? '<span class="tag t-gray">⏳ belum terkirim</span>' : it.synced === false ? '<span class="tag t-gray">↻ menunggu Sheet</span>' : '') + (it.sync_err ? '<span class="tag t-bad">gagal sinkron</span>' : '') + '<span class="muted"> ' + esc(it.wh) + '</span></div></div>' +
       '<div class="sys"><span>Sistem</span><b>' + it.sys + '</b></div></div>';
   }).join('') + (L.length > 300 ? '<div class="muted" style="text-align:center">+' + (L.length - 300) + ' lagi – persempit pencarian</div>' : '')
-    : '<div class="muted" style="text-align:center;padding:30px">' + (S.items.length ? 'Tidak ada baris di filter ini.' : 'Belum ada daftar hitung hari ini.') + '</div>';
+    : '<div class="muted" style="text-align:center;padding:30px">' + (!S.items.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:#0f172a;font-size:15px">“' + esc(S.q) + '” tidak ada di daftar hitung hari ini.</b><br>Barcode/SKU ini bukan bagian DCC hari ini, atau GTIN-nya belum terdaftar di SKU mana pun.<br><button class="sm" style="margin-top:10px" onclick="S.q=\'\';$(\'q\').value=\'\';render()">Hapus pencarian</button>' : 'Tidak ada baris di filter ini.') + '</div>';
 }
 $('chips').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; S.f = b.dataset.f; render(); };
 $('list').onclick = function(e){ var d = e.target.closest('.it'); if (d) openItem(d.dataset.id); };
