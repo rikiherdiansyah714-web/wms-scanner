@@ -56,7 +56,7 @@ input:focus{outline:2px solid #bfd3ff;border-color:var(--pri)}
 
 <div id="vApp" class="hide">
   <div class="top"><div class="r"><div style="flex:1"><b>Counting</b><small id="hInfo">–</small></div>
-    <button class="sm" id="bSync" title="Antrean offline">⏳ 0</button><button class="sm" id="bOut">Keluar</button></div>
+    <button class="sm" id="bAdd">＋ SKU</button><button class="sm" id="bSync" title="Antrean offline">⏳ 0</button><button class="sm" id="bOut">Keluar</button></div>
     <div class="bar"><i id="hBar" style="width:0"></i></div></div>
   <div class="wrap">
     <div class="srch"><input id="q" placeholder="Scan / ketik rak, SKU atau GTIN" autocomplete="off"><button class="pri" id="bScan">📷 Scan</button></div>
@@ -131,7 +131,7 @@ function render(){
       (it.pend ? '<span class="tag t-gray">⏳ belum terkirim</span>' : it.synced === false ? '<span class="tag t-gray">↻ menunggu Sheet</span>' : '') + (it.sync_err ? '<span class="tag t-bad">gagal sinkron</span>' : '') + '<span class="muted"> ' + esc(it.wh) + '</span></div></div>' +
       '<div class="sys"><span>Sistem</span><b>' + it.sys + '</b></div></div>';
   }).join('') + (L.length > 300 ? '<div class="muted" style="text-align:center">+' + (L.length - 300) + ' lagi – persempit pencarian</div>' : '')
-    : '<div class="muted" style="text-align:center;padding:30px">' + (!S.items.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:#0f172a;font-size:15px">“' + esc(S.q) + '” tidak ada di daftar hitung hari ini.</b><br>Barcode/SKU ini bukan bagian DCC hari ini, atau GTIN-nya belum terdaftar di SKU mana pun.<br><button class="sm" style="margin-top:10px" onclick="S.q=\'\';$(\'q\').value=\'\';render()">Hapus pencarian</button>' : 'Tidak ada baris di filter ini.') + '</div>';
+    : '<div class="muted" style="text-align:center;padding:30px">' + (!S.items.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:#0f172a;font-size:15px">“' + esc(S.q) + '” tidak ada di daftar hitung hari ini.</b><br>Barcode/SKU ini bukan bagian DCC hari ini, atau GTIN-nya belum terdaftar di SKU mana pun.<br><div style="display:flex;gap:8px;justify-content:center;margin-top:10px"><button class="sm pri" onclick="openAdd(S.q)">Cari di stok &amp; tambah</button><button class="sm" onclick="S.q=\'\';$(\'q\').value=\'\';render()">Hapus pencarian</button></div>' : 'Tidak ada baris di filter ini.') + '</div>';
 }
 $('chips').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; S.f = b.dataset.f; render(); };
 $('list').onclick = function(e){ var d = e.target.closest('.it'); if (d) openItem(d.dataset.id); };
@@ -164,10 +164,11 @@ function openItem(id){
     '<details style="margin-top:8px"' + (it.lok ? ' open' : '') + '><summary class="muted" style="font-weight:700">Barang ada di lokasi lain / salah lokasi</summary><div class="g2"><div><label>Lokasi sebenarnya</label><input id="fL" value="' + esc(it.lok || '') + '"></div><div><label>Qty di lokasi itu</label><input id="fLq" type="number" inputmode="numeric" value="' + (it.lok_q == null ? '' : it.lok_q) + '"></div></div></details>' +
     (it.pic ? '<div class="muted" style="margin-top:8px">Terakhir: ' + esc(it.pic) + (it.jam ? ' · ' + esc(it.jam) : '') + '</div>' : '') +
     (it.sync_err ? '<div class="note">Gagal masuk Google Sheet: ' + esc(it.sync_err) + '</div>' : '') +
-    '<div style="display:flex;gap:8px;margin-top:14px"><button id="fX">Batal</button>' + (it.fis != null ? '<button id="fDel" style="color:var(--bad)">Hapus hasil</button>' : '') + '<button class="pri" id="fS" style="flex:1">Simpan</button></div></div>';
+    '<div style="display:flex;gap:8px;margin-top:14px"><button id="fX">Batal</button><button id="fH" title="Riwayat hitung">📜</button>' + (it.fis != null ? '<button id="fDel" style="color:var(--bad)">Hapus hasil</button>' : '') + '<button class="pri" id="fS" style="flex:1">Simpan</button></div></div>';
   document.body.appendChild(w);
   w.onclick = function(e){ if (e.target === w) w.remove(); };
   $('fX').onclick = function(){ w.remove(); };
+  $('fH').onclick = function(){ openHist(it.wh, it.sku); };
   if ($('fGtS')) $('fGtS').onclick = function(){ openCam(function(code){ $('fGt').value = code; }); };
   if ($('fDel')) $('fDel').onclick = function(){ if (confirm('Hapus hasil hitung baris ini?')) simpan(it, null, null, w); };
   $('fS').onclick = function(){
@@ -211,6 +212,55 @@ $('bSync').onclick = function(){ if (S.queue.length) { toast('Mengirim ' + S.que
 window.addEventListener('online', flush);
 setInterval(flush, 15000);
 setInterval(function(){ if (!document.hidden && !$('sh') && $('cam').classList.contains('hide') && S.token) load(true); }, 60000);
+
+/* ---------- tambah SKU ke daftar hitung ---------- */
+function sheet(html){ var w = document.createElement('div'); w.className = 'sheet'; w.innerHTML = '<div class="bx">' + html + '</div>'; w.onclick = function(e){ if (e.target === w) w.remove(); }; document.body.appendChild(w); return w; }
+function openAdd(q){
+  var w = sheet('<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:17px">Tambah SKU ke hitungan</b><button class="sm" id="aX">Tutup</button></div>' +
+    '<div class="muted" style="margin:4px 0 8px">Cari dari upload stok rak terakhir. Semua raknya masuk daftar hitung hari ini (±5 menit).</div>' +
+    '<div class="srch"><input id="aQ" placeholder="Ketik / scan SKU, GTIN atau nama" value="' + esc(q || '') + '"><button id="aS">📷</button><button class="pri" id="aGo">Cari</button></div><div id="aRes" style="margin-top:10px"></div>');
+  w.querySelector('#aX').onclick = function(){ w.remove(); };
+  var go = function(){
+    var v = $('aQ').value.trim(); if (v.length < 3) return toast('Ketik minimal 3 huruf / angka.');
+    $('aRes').innerHTML = '<div class="muted">Mencari…</div>';
+    rpc('sku_search', { p_token: S.token, p_q: v }).then(function(L){
+      $('aRes').innerHTML = (L || []).length ? L.map(function(x, i){
+        return '<div class="it" style="align-items:flex-start"><div class="tx"><div class="sk">' + esc(x.sku) + '</div><div class="jd" style="white-space:normal">' + esc(x.judul || '') + '</div>' +
+          '<div class="muted">' + esc(x.wh) + (x.gtin && x.gtin !== '--' ? ' · GTIN ' + esc(x.gtin) : '') + '</div><div class="muted">Rak: ' + x.racks.slice(0, 6).map(function(r){ return esc(r.rak) + ' (' + r.qty + ')'; }).join(', ') + (x.racks.length > 6 ? ' …' : '') + '</div>' +
+          (x.hari_ini ? '<span class="tag t-ok">Sudah di daftar hari ini · ' + x.hari_ini + ' rak</span> ' : '') + (x.menunggu ? '<span class="tag t-warn">Menunggu diproses</span>' : '') + '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div class="sys"><span>Stok</span><b>' + x.tot + '</b></div>' +
+          '<button class="sm pri" data-i="' + i + '"' + (x.menunggu ? ' disabled' : '') + '>Tambah</button><button class="sm" data-h="' + i + '">📜</button></div></div>';
+      }).join('') : '<div class="muted" style="text-align:center;padding:16px">Tidak ditemukan di upload stok rak terakhir.</div>';
+      $('aRes').onclick = function(e){
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.h !== undefined) { var y = L[+b.dataset.h]; return openHist(y.wh, y.sku); }
+        var x = L[+b.dataset.i]; b.disabled = true; b.textContent = '…';
+        rpc('sku_add', { p_token: S.token, p_wh: x.wh, p_sku: x.sku }).then(function(r){ toast(r.msg, 4000); b.textContent = 'Diminta ✔'; })
+          .catch(function(e){ b.disabled = false; b.textContent = 'Tambah'; toast(e.message, 4500); });
+      };
+    }).catch(function(e){ $('aRes').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
+  };
+  w.querySelector('#aGo').onclick = go;
+  w.querySelector('#aQ').onkeydown = function(e){ if (e.key === 'Enter') go(); };
+  w.querySelector('#aS').onclick = function(){ openCam(function(code){ $('aQ').value = code; go(); }); };
+  if (q && q.length >= 3) go(); else setTimeout(function(){ $('aQ').focus(); }, 100);
+}
+$('bAdd').onclick = function(){ openAdd(''); };
+/* ---------- riwayat hitung per SKU ---------- */
+function openHist(wh, sku){
+  var w = sheet('<div style="display:flex;align-items:center;gap:8px"><b style="flex:1;font-size:16px;word-break:break-all">' + esc(sku) + '</b><button class="sm" id="hX">Tutup</button></div><div class="muted">' + esc(wh) + ' · riwayat hitung 45 hari</div><div id="hB" style="margin-top:10px"><div class="muted">Memuat…</div></div>');
+  w.querySelector('#hX').onclick = function(){ w.remove(); };
+  rpc('sku_hist', { p_token: S.token, p_wh: wh, p_sku: sku }).then(function(r){
+    var st = r.stok, rows = r.rows || [];
+    var h = st ? '<div class="note" style="background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a"><b>Stok sistem ' + st.tot + '</b> · ' + st.racks.map(function(x){ return esc(x.rak) + ' ' + x.qty + (x.alloc ? ' (alok ' + x.alloc + ')' : ''); }).join(' · ') + '</div>' : '<div class="note">Tidak ada di upload stok rak terakhir.</div>';
+    h += rows.length ? rows.map(function(x){
+      var c = x.st === 'Match' ? 't-ok' : x.st ? 't-bad' : 't-gray';
+      return '<div class="it" style="padding:8px 10px"><div class="tx"><div class="rk">' + esc(x.rak) + '</div><div class="muted">' + esc(x.tgl) + (x.jam ? ' ' + esc(x.jam) : '') + ' · ' + esc(x.pic || '-') + (x.tl || x.ket ? ' · ' + esc([x.tl, x.ket].filter(Boolean).join(' · ')) : '') + (x.lok ? ' · lokasi ' + esc(x.lok) : '') + '</div></div>' +
+        '<div style="text-align:right"><span class="tag ' + c + '">' + esc(x.st || '-') + '</span><div class="muted">fisik ' + (x.fis == null ? '-' : x.fis) + ' / sistem ' + (x.sys == null ? '-' : x.sys) + '</div></div></div>';
+    }).join('') : '<div class="muted" style="text-align:center;padding:16px">Belum pernah dihitung dalam 45 hari terakhir.</div>';
+    w.querySelector('#hB').innerHTML = h;
+  }).catch(function(e){ w.querySelector('#hB').innerHTML = '<div class="note">' + esc(e.message) + '</div>'; });
+}
 
 /* ---------- kamera live (langsung, tanpa pop-up) ---------- */
 var CM = { st: null, tr: null, det: null, lib: null, busy: false, cb: null, zoom: false, torch: false };
