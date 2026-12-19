@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="../counting/icon-192.png">
+<link rel="apple-touch-icon" href="../counting/apple-touch-icon.png">
+<title>Dashboard DCC – VERTICAL WMS KAPUK</title>
+<style>
+*{box-sizing:border-box}
+:root{--pri:#2563eb;--grad:linear-gradient(135deg,#2563eb,#7c3aed);--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--ink2:#475569;--ink3:#94a3b8;--line:#e2e8f0;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--bar:#2563eb;--bar2:#bfdbfe;--track:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#111a2e;--ink:#e5e7eb;--ink2:#a5b4c8;--ink3:#64748b;--line:#1f2b44;--bar:#60a5fa;--bar2:#1e3a8a;--track:#1a2540;--ok:#22c55e;--warn:#f59e0b;--bad:#f87171}}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px}
+button,select,input{font:inherit}
+button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;background:#e8eefc;color:var(--pri);cursor:pointer}
+button.pri{background:var(--grad);color:#fff}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.hide{display:none!important}
+.top{position:sticky;top:0;z-index:5;background:var(--grad);color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.top b{font-size:16px}.top small{display:block;opacity:.85;font-size:12px}
+.top button,.top select,.top a{background:rgba(255,255,255,.18);color:#fff;border:0;width:auto;border-radius:10px;padding:7px 11px;font-weight:700;text-decoration:none;font-size:13px}
+.top select option{color:#0f172a}
+.wrap{padding:14px;max-width:1200px;margin:auto}
+.grid{display:grid;gap:12px}.k4{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:14px}.card h3 .m{font-weight:500;color:var(--ink3);font-size:12px}
+.kl{font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+.kv{font-size:28px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}.kv small{font-size:13px;color:var(--ink3);font-weight:600}
+.ks{font-size:12px;color:var(--ink2);margin-top:4px}
+.trk{height:8px;border-radius:9px;background:var(--track);overflow:hidden;margin-top:8px}.trk i{display:block;height:100%;background:var(--bar);border-radius:9px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:11px;text-transform:uppercase;color:var(--ink3);text-align:left;font-weight:700;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right}
+.tag{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+.t-ok{background:#dcfce7;color:#15803d}.t-warn{background:#fef3c7;color:#b45309}.t-bad{background:#fee2e2;color:#b91c1c}.t-gray{background:var(--track);color:var(--ink2)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--ink3);font-size:12px}
+.mini{display:flex;align-items:center;gap:8px}.mini .trk{flex:1;margin:0;height:6px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:130px;padding-top:6px}
+.bars .b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;position:relative}
+.bars .b i{display:block;width:100%;max-width:34px;background:var(--bar);border-radius:4px 4px 0 0;min-height:2px}
+.bars .b span{font-size:10px;color:var(--ink3);margin-top:4px}
+.bars .b em{font-style:normal;font-size:10px;color:var(--ink2);margin-bottom:2px}
+.bars .b:hover i{filter:brightness(1.15)}
+.sellist{max-height:460px;overflow:auto;margin-right:-6px;padding-right:6px}
+.sel{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.sel:last-child{border:0}
+.sel img,.sel .im{width:42px;height:42px;border-radius:8px;object-fit:contain;background:var(--track);flex:none}
+.sel .tx{flex:1;min-width:0}.sel .sk{font-weight:700;font-size:13px;word-break:break-all}.sel .jd{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sel .v{text-align:right;font-weight:800;font-size:16px;min-width:54px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+.login{max-width:380px;margin:12vh auto 0;background:var(--card);border-radius:20px;padding:22px;border:1px solid var(--line)}
+.login label{display:block;font-size:12px;font-weight:700;color:var(--ink2);margin:10px 0 4px}
+.note{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:12px;padding:10px;font-size:13px;margin:8px 0}
+.scroll{overflow:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:11px 16px;border-radius:12px;z-index:40;max-width:92vw;font-size:14px}
+</style>
+</head>
+<body>
+<div id="vLogin" class="hide"><div class="login">
+  <div style="font-size:13px;font-weight:800;color:var(--pri)">VERTICAL WMS KAPUK</div>
+  <h2 style="margin:4px 0 2px">Dashboard DCC</h2><div class="mut">Khusus superadmin / supervisor · login pakai akun WMS</div>
+  <label>Email</label><input id="lEmail" type="email" autocomplete="username">
+  <label>Password</label><input id="lPass" type="password" autocomplete="current-password">
+  <button class="pri" id="lBtn" style="width:100%;margin-top:14px">Masuk</button>
+  <div id="lErr" class="note hide"></div>
+</div></div>
+
+<div id="vApp" class="hide">
+  <div class="top">
+    <div style="flex:1;min-width:180px"><b>Dashboard DCC</b><small id="hInfo">–</small></div>
+    <select id="tgl" title="Tanggal DCC"></select>
+    <button id="bRef" title="Muat ulang">↻</button>
+    <a href="../counting/">Counting</a>
+    <button id="bOut">Keluar</button>
+  </div>
+  <div class="wrap" id="page"><div class="mut" style="text-align:center;padding:40px">Memuat…</div></div>
+</div>
+
+<script>
+/* ======= KONFIGURASI (publishable / anon key = key publik, aman di web) ======= */
+var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
+var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
+/* ============================================================================ */
+var S = { token: null, tgl: null, timer: null };
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function fmt(n){ return Number(n || 0).toLocaleString('id-ID'); }
+function sg(n){ n = Number(n || 0); return (n > 0 ? '+' : '') + fmt(n); }
+function pct(a, b){ return b ? Math.round(a / b * 1000) / 10 : 0; }
+function toast(t, ms){ var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function(){ d.remove(); }, ms || 2600); }
+function ls(k, v){ try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+function rpc(fn, body){
+  var h = { 'Content-Type': 'application/json', apikey: SUPA_ANON }; if (/^eyJ/.test(SUPA_ANON)) h.Authorization = 'Bearer ' + SUPA_ANON;
+  return fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }).then(function(r){
+    return r.text().then(function(t){ var j = t ? JSON.parse(t) : null;
+      if (!r.ok) { var m = (j && (j.message || j.hint)) || ('Error ' + r.status); var e = new Error(m.replace(/^[A-Z_]+: /, '')); e.code = (m.match(/^([A-Z_]+):/) || [])[1] || 'HTTP'; throw e; }
+      return j; });
+  });
+}
+
+/* ---------- login (token dipakai bersama dengan web Counting) ---------- */
+function showLogin(msg){ clearInterval(S.timer); $('vApp').classList.add('hide'); $('vLogin').classList.remove('hide'); $('lEmail').value = ls('ct_email') || '';
+  if (msg) { $('lErr').textContent = msg; $('lErr').classList.remove('hide'); } }
+$('lBtn').onclick = function(){
+  var b = this; b.disabled = true; b.textContent = 'Masuk…'; $('lErr').classList.add('hide');
+  rpc('wms_login', { p_email: $('lEmail').value, p_pass: $('lPass').value }).then(function(r){
+    S.token = r.token; ls('ct_tok', r.token); ls('ct_me', r); ls('ct_email', r.email); $('lPass').value = ''; start();
+  }).catch(function(e){ $('lErr').textContent = e.message; $('lErr').classList.remove('hide'); }).then(function(){ b.disabled = false; b.textContent = 'Masuk'; });
+};
+$('lPass').onkeydown = function(e){ if (e.key === 'Enter') $('lBtn').click(); };
+$('bOut').onclick = function(){ rpc('wms_logout', { p_token: S.token }).catch(function(){}); ls('ct_tok', null); S.token = null; showLogin(); };
+$('bRef').onclick = function(){ load(); };
+$('tgl').onchange = function(){ S.tgl = this.value || null; load(); };
+
+function start(){ $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); load(); clearInterval(S.timer); S.timer = setInterval(function(){ if (!document.hidden) load(true); }, 30000); }
+function load(silent){
+  if (!silent) $('bRef').textContent = '…';
+  return rpc('dash_data', { p_token: S.token, p_tgl: S.tgl }).then(function(d){ ls('dash_cache', d); render(d); })
+    .catch(function(e){
+      if (e.code === 'SESI_HABIS') { ls('ct_tok', null); return showLogin('Sesi habis, silakan login ulang.'); }
+      if (e.code === 'AKSES') return showLogin(e.message + ' Login dengan akun supervisor.');
+      if (!silent) toast('Gagal memuat: ' + e.message, 4000);
+      var c = ls('dash_cache'); if (c && $('page').textContent.indexOf('Memuat') >= 0) render(c);
+    }).then(function(){ $('bRef').textContent = '↻'; });
+}
+
+/* ---------- tampilan ---------- */
+function bar(p){ return '<div class="trk"><i style="width:' + Math.max(0, Math.min(100, p)) + '%"></i></div>'; }
+function kpi(label, val, sub, p){ return '<div class="card"><div class="kl">' + label + '</div><div class="kv">' + val + '</div>' + (sub ? '<div class="ks">' + sub + '</div>' : '') + (p !== undefined ? bar(p) : '') + '</div>'; }
+function stTag(st){ return '<span class="tag ' + (st === 'Match' ? 't-ok' : st === 'Over' ? 't-warn' : 't-bad') + '">' + st + '</span>'; }
+function akTag(a){ return '<span class="' + (a >= 95 ? 'ok' : a >= 80 ? 'warn' : 'bad') + '" style="font-weight:800">' + a + '%</span>'; }
+
+function render(d){
+  var T = d.total, sisa = T.lines - T.done, ak = pct(T.match, T.done);
+  var eta = T.perJam > 0 && sisa > 0 ? Math.ceil(sisa / T.perJam * 60) : 0;
+  $('hInfo').textContent = (d.me ? d.me.nama : '') + ' · DCC ' + d.tgl + ' · diperbarui ' + d.now + ' (otomatis tiap 30 detik)';
+  var opt = (d.tglList || []).map(function(t){ return '<option value="' + t + '"' + (t === d.tgl ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+  if ($('tgl').innerHTML !== opt) $('tgl').innerHTML = opt;
+
+  var h = '';
+  if (T.gagal || T.antre > 20) h += '<div class="note">' + (T.gagal ? '⚠️ ' + T.gagal + ' hasil hitung gagal masuk Google Sheet – cek panel Supabase di Pengaturan web lama. ' : '') + (T.antre > 20 ? T.antre + ' hasil sedang antre ke Sheet.' : '') + '</div>';
+  h += '<div class="grid k4">' +
+    kpi('Progres hitung', fmt(T.done) + ' <small>/ ' + fmt(T.lines) + ' baris</small>', pct(T.done, T.lines) + '% · ' + fmt(sisa) + ' belum · ' + fmt(T.sku) + ' SKU', pct(T.done, T.lines)) +
+    kpi('Akurasi baris', ak + '<small>%</small>', fmt(T.match) + ' match dari ' + fmt(T.done) + ' dihitung', ak) +
+    kpi('Selisih', '<span class="warn">' + fmt(T.over) + '</span> <small>over</small> · <span class="bad">' + fmt(T.short) + '</span> <small>short</small>',
+      'Lebih ' + sg(T.plus) + ' pcs · kurang ' + sg(T.minus) + ' pcs · bersih ' + sg(T.net) + ' pcs') +
+    kpi('Kecepatan', fmt(T.perJam) + ' <small>baris/jam</small>', T.mulai ? 'Mulai ' + T.mulai + ' · terakhir ' + T.akhir + (eta ? ' · estimasi selesai ±' + (eta >= 60 ? Math.floor(eta / 60) + ' jam ' : '') + (eta % 60) + ' mnt lagi' : sisa ? '' : ' · selesai ✔') : 'Belum ada yang dihitung') +
+  '</div>';
+
+  // per klien + per PIC
+  h += '<div class="grid g2" style="margin-top:12px">';
+  h += '<div class="card"><h3>Per klien <span class="m">progres & akurasi</span></h3><div class="scroll"><table><tr><th>Klien</th><th>Progres</th><th class="n">Match</th><th class="n">Over</th><th class="n">Short</th><th class="n">Akurasi</th></tr>' +
+    (d.klien.length ? d.klien.map(function(k){ var p = pct(k.done, k.lines);
+      return '<tr><td><b>' + esc(k.wh) + '</b></td><td style="min-width:120px"><div class="mini"><div class="trk"><i style="width:' + p + '%"></i></div><span class="mut">' + fmt(k.done) + '/' + fmt(k.lines) + '</span></div></td>' +
+        '<td class="n">' + fmt(k.match) + '</td><td class="n warn">' + fmt(k.over) + '</td><td class="n bad">' + fmt(k.short) + '</td><td class="n">' + (k.done ? akTag(pct(k.match, k.done)) : '–') + '</td></tr>'; }).join('')
+      : '<tr><td colspan="6" class="mut">Belum ada daftar hitung.</td></tr>') + '</table></div></div>';
+  h += '<div class="card"><h3>Per PIC <span class="m">hasil hitung hari ini</span></h3><div class="scroll"><table><tr><th>PIC</th><th class="n">Baris</th><th class="n">Selisih</th><th class="n">Akurasi</th><th class="n">Baris/jam</th><th>Jam</th></tr>' +
+    (d.pic.length ? d.pic.map(function(p){ return '<tr><td><b>' + esc(p.pic) + '</b></td><td class="n">' + fmt(p.done) + '</td><td class="n">' + fmt(p.selisih) + '</td><td class="n">' + akTag(pct(p.match, p.done)) + '</td><td class="n">' + fmt(p.per_jam) + '</td><td class="mut">' + esc(p.mulai) + '–' + esc(p.akhir) + '</td></tr>'; }).join('')
+      : '<tr><td colspan="6" class="mut">Belum ada yang menghitung.</td></tr>') + '</table></div></div>';
+  h += '</div>';
+
+  // per jam + tren + online
+  var mx = Math.max.apply(null, [1].concat(d.jam.map(function(x){ return x.n; })));
+  var jamMap = {}; d.jam.forEach(function(x){ jamMap[x.h] = x.n; });
+  var h0 = d.jam.length ? Math.min(d.jam[0].h, 8) : 8, h1 = d.jam.length ? Math.max(d.jam[d.jam.length - 1].h, 17) : 17, jb = '';
+  for (var j = h0; j <= h1; j++) { var n = jamMap[j] || 0; jb += '<div class="b" title="' + j + ':00–' + j + ':59 · ' + n + ' baris dihitung"><em>' + (n || '') + '</em><i style="height:' + Math.round(n / mx * 100) + '%"></i><span>' + j + '</span></div>'; }
+  var tb = d.tren.map(function(x){ var a = pct(x.match, x.lines); return '<div class="b" title="' + x.tgl + ' · akurasi ' + a + '% · ' + x.lines + ' baris (' + x.over + ' over, ' + x.short + ' short)"><em>' + Math.round(a) + '</em><i style="height:' + Math.max(2, a) + '%"></i><span>' + x.tgl.slice(8) + '</span></div>'; }).join('');
+  h += '<div class="grid g2" style="margin-top:12px">' +
+    '<div class="card"><h3>Baris dihitung per jam <span class="m">' + d.tgl + '</span></h3><div class="bars">' + jb + '</div></div>' +
+    '<div class="card"><h3>Akurasi 14 hari terakhir <span class="m">% baris match · dari Count_Log</span></h3>' + (tb ? '<div class="bars">' + tb + '</div>' : '<div class="mut">Belum ada riwayat.</div>') + '</div>' +
+  '</div>';
+
+  // selisih terbesar + online
+  h += '<div class="grid g2" style="margin-top:12px">';
+  h += '<div class="card"><h3>Selisih terbesar <span class="m">' + d.selisih.length + ' teratas · scroll untuk lihat semua</span></h3><div class="sellist">' + (d.selisih.length ? d.selisih.map(function(s){
+      return '<div class="sel">' + (s.img ? '<img loading="lazy" referrerpolicy="no-referrer" src="' + esc(s.img) + '" onerror="this.style.visibility=\'hidden\'">' : '<div class="im"></div>') +
+        '<div class="tx"><div class="mut"><b style="color:var(--pri)">' + esc(s.rak) + '</b> · ' + esc(s.wh) + '</div><div class="sk">' + esc(s.sku) + '</div><div class="jd">' + esc(s.judul || '') + '</div>' +
+        '<div class="mut">' + stTag(s.st) + ' sistem ' + fmt(s.sys) + ' → fisik ' + fmt(s.fis) + (s.pic ? ' · ' + esc(s.pic) : '') + (s.jam ? ' · ' + esc(s.jam) : '') + '</div></div>' +
+        '<div class="v ' + (s.sel > 0 ? 'warn' : 'bad') + '">' + sg(s.sel) + '</div></div>'; }).join('') : '<div class="mut">Tidak ada selisih. 👍</div>') + '</div></div>';
+  h += '<div class="card"><h3>Akun online <span class="m">aktif 5 menit terakhir</span></h3>' + (d.online.length ? '<table>' + d.online.map(function(o){ return '<tr><td><span class="dot"></span><b>' + esc(o.nama) + '</b></td><td class="mut">' + esc(o.role) + '</td><td class="n mut">' + esc(o.terakhir) + '</td></tr>'; }).join('') + '</table>' : '<div class="mut">Tidak ada yang online di web baru.</div>') +
+    '<div class="mut" style="margin-top:10px">Hanya akun yang memakai web baru (Counting / Dashboard). Hitungan dari web lama tetap ikut di angka di atas, karena daftar hitung disinkron tiap 5 menit.</div></div>';
+  h += '</div>';
+  $('page').innerHTML = h;
+}
+
+(function(){ var t = ls('ct_tok'); if (t) { S.token = t; start(); } else showLogin(); })();
+</script>
+</body>
+</html>
