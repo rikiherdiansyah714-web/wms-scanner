@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tes Koneksi Supabase – VERTICAL WMS KAPUK</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1020;color:#eef;padding:16px;max-width:640px;margin:auto}
+h1{font-size:20px;margin:6px 0 2px}p.s{color:#aab;font-size:13px;margin:0 0 14px}
+.card{background:#1a1b33;border:1px solid #2c2e52;border-radius:14px;padding:14px;margin-bottom:12px}
+label{font-size:12px;color:#aab;display:block;margin:8px 0 4px}input{width:100%;padding:10px;border-radius:10px;border:1px solid #33365e;background:#0f1020;color:#fff;font-size:14px}
+button{border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(90deg,#6366f1,#8b5cf6);width:100%;margin-top:10px}
+button.sec{background:#2c2e52;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid #2c2e52;text-align:left}th{color:#aab;font-weight:600}
+.ok{color:#22c55e;font-weight:700}.warn{color:#f59e0b;font-weight:700}.bad{color:#ef4444;font-weight:700}
+.big{font-size:22px;font-weight:800;margin:4px 0}.muted{color:#aab;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Tes koneksi Supabase</h1>
+<p class="s">VERTICAL WMS KAPUK · buka dari Wi-Fi gudang dan dari data HP, lalu kirim hasilnya.</p>
+
+<div class="card">
+  <label>Lokasi / jaringan (isi bebas)</label>
+  <input id="loc" placeholder="mis. Wi-Fi gudang Kapuk / Telkomsel HP Agus">
+  <div id="cfgBox">
+    <label>Project URL Supabase (opsional)</label>
+    <input id="url" placeholder="https://xxxx.supabase.co">
+    <label>Publishable / anon key (opsional – key publik, BUKAN service_role)</label>
+    <input id="key" placeholder="sb_publishable_… atau eyJ…">
+  </div>
+  <button id="go">▶ Mulai tes</button>
+  <button class="sec" id="link" style="display:none">🔗 Salin link tes untuk tim</button>
+</div>
+
+<div class="card" id="hasil" style="display:none">
+  <div id="ring"></div>
+  <table id="tbl"><tr><th>Tujuan</th><th>Rata-rata</th><th>Min–maks</th><th>Gagal</th></tr></table>
+  <p class="muted" id="ket"></p>
+  <button class="sec" id="share">📤 Kirim hasil ke WhatsApp</button>
+</div>
+
+<script>
+function $(i){ return document.getElementById(i); }
+var H = new URLSearchParams(location.hash.slice(1));
+if (H.get('u')) { $('url').value = H.get('u'); $('key').value = H.get('k') || ''; $('cfgBox').style.display = 'none'; }
+var N = 8, HASIL = [];
+function ms(t){ return Math.round(t) + ' ms'; }
+function timed(fn){ var t = performance.now(); return fn().then(function(r){ return { ok: r !== false, t: performance.now() - t }; }, function(){ return { ok: false, t: performance.now() - t }; }); }
+function withTimeout(p, ms){ return Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, ms); })]); }
+function seri(nama, fn){
+  var out = [], i = 0;
+  return new Promise(function(res){
+    (function next(){
+      if (i >= N) return res({ nama: nama, r: out });
+      i++; timed(function(){ return withTimeout(fn(), 10000); }).then(function(x){ out.push(x); next(); });
+    })();
+  });
+}
+function nocors(u){ return function(){ return fetch(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Math.random(), { mode: 'no-cors', cache: 'no-store' }).then(function(){ return true; }); }; }
+function tampil(){
+  var t = $('tbl'); t.innerHTML = '<tr><th>Tujuan</th><th>Rata-rata</th><th>Min–maks</th><th>Gagal</th></tr>';
+  HASIL.forEach(function(h){
+    var ok = h.r.filter(function(x){ return x.ok; }), gagal = h.r.length - ok.length;
+    var avg = ok.length ? ok.reduce(function(a, x){ return a + x.t; }, 0) / ok.length : 0;
+    var mn = ok.length ? Math.min.apply(null, ok.map(function(x){ return x.t; })) : 0, mx = ok.length ? Math.max.apply(null, ok.map(function(x){ return x.t; })) : 0;
+    h.avg = avg; h.gagal = gagal;
+    var cls = !ok.length ? 'bad' : gagal ? 'warn' : avg < 400 ? 'ok' : avg < 1000 ? 'warn' : 'bad';
+    t.innerHTML += '<tr><td>' + h.nama + '</td><td class="' + cls + '">' + (ok.length ? ms(avg) : 'GAGAL') + '</td><td>' + (ok.length ? ms(mn) + '–' + ms(mx) : '-') + '</td><td>' + gagal + '/' + h.r.length + '</td></tr>';
+  });
+}
+function kesimpulan(){
+  var sb = HASIL.filter(function(h){ return /Supabase/.test(h.nama); });
+  var bad = sb.some(function(h){ return h.gagal === h.r.length; }), lemah = sb.some(function(h){ return h.gagal > 0 || h.avg > 1000; });
+  var c = bad ? ['bad', '✖ Supabase TIDAK bisa dijangkau dari jaringan ini'] : lemah ? ['warn', '⚠ Supabase bisa, tapi lambat / kadang gagal'] : ['ok', '✔ Supabase lancar dari jaringan ini'];
+  $('ring').innerHTML = '<div class="big ' + c[0] + '">' + c[1] + '</div><div class="muted">' + ($('loc').value || 'jaringan tidak diisi') + ' · ' + new Date().toLocaleString('id-ID') + ' · ' + navigator.userAgent.replace(/^.*?\(([^)]*)\).*$/, '$1').slice(0, 60) + '</div>';
+  $('ket').textContent = 'Patokan: < 400 ms bagus, 400–1000 ms cukup, > 1000 ms atau ada gagal = bermasalah. Bandingkan dengan baris Google.';
+  return c[1];
+}
+$('go').onclick = function(){
+  var b = this, url = $('url').value.trim().replace(/\/+$/, ''), key = $('key').value.trim();
+  b.disabled = true; b.textContent = '⏳ Sedang tes… (±30 detik)'; HASIL = []; $('hasil').style.display = 'block'; $('ring').innerHTML = '<div class="big">⏳ Mengetes…</div>'; tampil();
+  var tes = [
+    ['Google (pembanding)', nocors('https://www.google.com/favicon.ico')],
+    ['Web Supabase (supabase.com)', nocors('https://supabase.com/favicon/favicon-32x32.png')],
+    ['Server API Supabase (api.supabase.com)', nocors('https://api.supabase.com/')]
+  ];
+  if (/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) {
+    tes.push(['Supabase project – API', key ? function(){ return fetch(url + '/auth/v1/health', { headers: { apikey: key }, cache: 'no-store' }).then(function(r){ return r.status < 500; }); } : nocors(url + '/auth/v1/health')]);
+    if (key) tes.push(['Supabase project – database', function(){ return fetch(url + '/rest/v1/', { headers: { apikey: key, Authorization: 'Bearer ' + key }, cache: 'no-store' }).then(function(r){ return r.status < 500; }); }]);
+    $('link').style.display = '';
+  }
+  var i = 0;
+  (function next(){
+    if (i >= tes.length) { var k = kesimpulan(); b.disabled = false; b.textContent = '▶ Tes ulang'; return; }
+    var x = tes[i++]; seri(x[0], x[1]).then(function(h){ HASIL.push(h); tampil(); next(); });
+  })();
+};
+$('link').onclick = function(){
+  var u = location.origin + location.pathname + '#u=' + encodeURIComponent($('url').value.trim()) + '&k=' + encodeURIComponent($('key').value.trim());
+  (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function(){ alert('Link tersalin. Kirim ke tim lewat WhatsApp.'); }, function(){ prompt('Salin link ini:', u); });
+};
+$('share').onclick = function(){
+  var t = '*Tes koneksi Supabase*\n' + ($('loc').value || '-') + '\n' + new Date().toLocaleString('id-ID') + '\n' + $('ring').innerText.split('\n')[0] + '\n' +
+    HASIL.map(function(h){ return '• ' + h.nama + ': ' + (h.gagal === h.r.length ? 'GAGAL' : Math.round(h.avg) + ' ms') + (h.gagal ? ' (gagal ' + h.gagal + '/' + h.r.length + ')' : ''); }).join('\n');
+  location.href = 'https://wa.me/?text=' + encodeURIComponent(t);
+};
+</script>
+</body>
+</html>
