@@ -1,12 +1,14 @@
 /* =====================================================================
    WMS KAPUK – aplikasi HP (APK) · VERTICAL WMS KAPUK
    Counting · Receiving · Putaway · Validasi GRN · Sweeping
-   Data di Supabase, sinkron ke Google Sheet (web lama) tiap ±5 menit.
+   Data di Supabase, sinkron ke Google Sheet (web lama) ±1 menit.
    ===================================================================== */
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.0.1';
+var APP_VER = '1.1.0';
+var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
+document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
 var S = { token: null, me: null, tab: 'home', home: null, queue: [], cnt: { items: [], f: 'belum', q: '' }, inb: null, ib: { seg: 'rcv', po: '', q: '' }, grn: null, gr: { cur: '' }, sw: null, sx: { sesi: '', rak: '', items: {}, order: [], sistem: [], dirty: 0 } };
 
@@ -15,6 +17,7 @@ function $(i){ return document.getElementById(i); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function up(s){ return String(s == null ? '' : s).trim().toUpperCase(); }
 function n(v){ var x = Number(v); return isNaN(x) ? 0 : x; }
+function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
 function fmt(x){ return Number(x || 0).toLocaleString('id-ID'); }
 function ls(k, v){ try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
 function toast(m, ms){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms || 2800); }
@@ -54,11 +57,12 @@ function busy(b, on, t){ if (!b) return; if (on) { b._h = b.innerHTML; b.disable
 /* ---------- Supabase RPC + antrean offline ---------- */
 function rpc(fn, body){
   var h = { 'Content-Type': 'application/json', apikey: SUPA_ANON }; if (/^eyJ/.test(SUPA_ANON)) h.Authorization = 'Bearer ' + SUPA_ANON;
-  return fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }).then(function(r){
+  var ac = window.AbortController ? new AbortController() : null, tm = ac ? setTimeout(function(){ ac.abort(); }, 20000) : 0;   // sinyal lemah: maks 20 dtk, lalu masuk antrean HP
+  return fetch(SUPA_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(body || {}), signal: ac ? ac.signal : undefined }).then(function(r){ clearTimeout(tm);
     return r.text().then(function(t){ var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
       if (!r.ok) { var m = (j && (j.message || j.hint)) || ('Error ' + r.status); var e = new Error(m.replace(/^[A-Z_]+: /, '')); e.code = (m.match(/^([A-Z_]+):/) || [])[1] || 'HTTP'; throw e; }
       return j; });
-  }, function(){ var e = new Error('Tidak ada sinyal'); e.code = 'NET'; throw e; });
+  }, function(){ clearTimeout(tm); var e = new Error('Tidak ada sinyal'); e.code = 'NET'; throw e; });
 }
 function call(fn, body){ return rpc(fn, Object.assign({ p_token: S.token }, body || {})).catch(function(e){ if (e.code === 'SESI_HABIS') { toast('Sesi habis, login ulang.'); logout(true); } throw e; }); }
 /* simpan: kalau sinyal hilang → masuk antrean HP, dikirim otomatis */
@@ -69,7 +73,7 @@ function kirim(fn, body, label){
     var x = new Error('offline'); x.code = 'QUEUED'; throw x;
   });
 }
-function qBadge(){ var q = S.queue.length; $('qN').textContent = q; $('qN').classList.toggle('hide', !q); }
+function qBadge(){ var q = S.queue.length; $('qN').textContent = q; $('qN').classList.toggle('hide', !q); if (window.syncPill) syncPill(); }
 function flush(){
   if (!S.queue.length || flush.busy || !S.token) return; flush.busy = true;
   var x = S.queue[0];
@@ -116,7 +120,7 @@ function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
   S.queue = ls('wk_queue') || []; qBadge(); net();
   var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
-  go(ls('wk_tab') || 'home'); flush();
+  go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false);
 }
 
 /* =====================================================================
@@ -143,14 +147,14 @@ function homeRender(){
   }
   if (m.sw) cards.push(card('Sweeping', 'sw', 'sw', 'linear-gradient(135deg,#16a34a,#0d9488)', fmt(h.sw.aktif) + ' <small style="font-size:14px;color:var(--ink3)">sesi aktif</small>', 'scan rak A–Z'));
   var gagal = h.gagal || [];
-  $('page').innerHTML = '<div class="hero"><div class="hi">' + sapa + ',</div><h1>' + esc(m.nama) + '</h1><div class="r">' + esc(({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role) + ' · data Sheet terakhir ' + esc(h.sync || '-') + '</div></div>' +
+  $('page').innerHTML = '<div class="hero"><div class="hi">' + sapa + ',</div><h1>' + esc(m.nama) + '</h1><div class="r">' + esc(({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role) + ' · sinkron Sheet ' + (SY.d && SY.d.beat && SY.d.beat.tick ? agoTxt(SY.d.beat.tick.detik) : esc(h.sync || '-')) + '</div></div>' +
     (S.queue.length ? '<div class="note warn" style="margin-bottom:12px">' + S.queue.length + ' input masih di HP (belum terkirim). Tekan ↻ di atas saat ada sinyal.</div>' : '') +
     (gagal.length ? '<div class="note warn" style="margin-bottom:12px"><b>' + gagal.length + ' input gagal masuk Google Sheet</b>' + gagal.map(function(g){ return '<div class="small" style="margin-top:4px">' + esc(g.jam) + ' · ' + esc(kindLbl(g.kind)) + ' ' + esc(g.ref) + ' — ' + esc(g.msg) + '</div>'; }).join('') + '<div class="small" style="margin-top:6px">Perbaiki lewat menu yang sama, lalu simpan ulang.</div></div>' : '') +
     '<div class="hgrid">' + cards.join('') + '</div>' +
     (m.spv ? '<div class="sec">Supervisor</div><div class="card"><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>Counting hari ini</span><b>' + (c.total ? Math.round(c.done / c.total * 100) : 0) + '%</b></div><div class="bar"><div style="width:' + (c.total ? Math.round(c.done / c.total * 100) : 0) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(c.selisih) + ' baris selisih · antrean ke Sheet ' + fmt(h.antre) + '</div>' +
       '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn sm" href="../dashboard/">' + svg('count') + '<span>Dashboard DCC</span></a><a class="btn sm" href="' + WEB_LAMA + '" target="_blank" rel="noopener">' + svg('web') + '<span>Web lengkap</span></a></div></div>' : '') +
-    '<div class="small muted" style="text-align:center;margin-top:18px">Input dari aplikasi masuk ke Google Sheet ±5 menit · versi ' + APP_VER + '</div>';
+    '<div class="small muted" style="text-align:center;margin-top:18px">Input dari aplikasi masuk ke Google Sheet ±1 menit · versi ' + APP_VER + '</div>';
 }
 function kindLbl(k){ return ({ RECEIVE: 'Receiving', PUTAWAY: 'Putaway', GRN_SAVE: 'Validasi GRN', SW_SAVE: 'Sweeping' })[k] || k; }
 
@@ -264,7 +268,7 @@ function cHist(wh, sku){
   }).catch(function(e){ $('hB').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
 }
 function cAddOpen(q){
-  modal('<h3>Tambah SKU ke hitungan</h3><p class="desc">Cari dari upload stok rak terakhir. Semua raknya masuk daftar hitung hari ini (±5 menit).</p>' +
+  modal('<h3>Tambah SKU ke hitungan</h3><p class="desc">Cari dari upload stok rak terakhir. Semua raknya masuk daftar hitung hari ini (±1 menit).</p>' +
     '<div class="row2"><input class="txt" id="aQ" placeholder="SKU, GTIN atau nama" value="' + esc(q || '') + '"><button class="btn" id="aS">' + svg('scan') + '</button><button class="btn pri" id="aGo">Cari</button></div><div id="aRes" style="margin-top:10px"></div><div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>',
     function(){
       var goq = function(){
@@ -306,7 +310,7 @@ function ibRender(){
   var rcvN = ibPos().filter(function(p){ return !p.tutup && ibLines(p.po).some(function(l){ return !lDone(l); }); }).length;
   var putN = ibLines().filter(function(l){ return l.good > l.put; }).length;
   var grnN = ((S.grn && S.grn.tasks) || []).length;
-  setTitle('Inbound', 'Diperbarui ' + (S.inbAt || new Date()).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' · otomatis tiap 20 dtk');
+  setTitle('Inbound', 'Diperbarui ' + (S.inbAt || new Date()).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · otomatis saat ada perubahan');
   $('iSeg').innerHTML = [['rcv', 'Receiving', rcvN], ['put', 'Putaway', putN], ['grn', 'Validasi GRN', grnN]].map(function(s){ return '<button data-s="' + s[0] + '" class="' + (S.ib.seg === s[0] ? 'on' : '') + '">' + s[1] + '<span class="n">' + s[2] + '</span></button>'; }).join('');
   if (S.ib.seg === 'grn') return grnRender();
   if (!S.inb) { $('iBody').innerHTML = loading(); return; }
@@ -465,7 +469,7 @@ function grnOpen(id){
         if (box > 0 && isi <= 0) return toast('Isi per box wajib diisi jika Qty box > 0.');
         if (box * isi + ec <= 0 && !$('gRem').value.trim()) return toast('Total 0 – isi Remarks (mis. "tidak datang").');
         var b = this; busy(b, true, 'Menyimpan…');
-        var body = { p_gr: l.gr_no, p_sku: l.sku, p_isi: isi, p_box: box, p_ecer: ec, p_lokasi: $('gLok').value.trim() || null, p_exp: $('gExp').value.trim() || null, p_kondisi: $('gKon').value, p_remarks: $('gRem').value.trim() || null };
+        var body = { p_gr: l.gr_no, p_sku: l.sku, p_isi: isi, p_box: box, p_ecer: ec, p_lokasi: $('gLok').value.trim() || null, p_exp: $('gExp').value.trim() || null, p_kondisi: $('gKon').value, p_remarks: $('gRem').value.trim() || null, p_cid: uid() };
         kirim('grn_save', body, 'GRN ' + l.sku).then(function(r){ Object.assign(l, r); grnTask(l.gr_no); closeModal(); beep(); toast('✔ ' + l.sku + ': ' + fmt(box * isi + ec) + ' pcs tersimpan'); ls('wk_grn', S.grn); grnRender(); })
           .catch(function(e){ if (e.code === 'QUEUED') { l.fisik += box * isi + ec; l.n_entry++; l.pend = true; grnTask(l.gr_no); closeModal(); toast('Sinyal hilang – disimpan di HP'); grnRender(); return; } busy(b, false); toast(e.message, 6000); });
       };
@@ -646,18 +650,76 @@ window.addEventListener('popstate', function(){
 });
 history.pushState(null, '');
 
-/* ---------- Inbound: ambil data terbaru tiap 20 detik (receiving di Sheet ikut muncul ±1 menit) ---------- */
+/* =====================================================================
+   SINKRON: cek ringan tiap 10 detik (app_sync)
+   • nomor versi per data berubah → hanya data itu yang dimuat ulang
+   • detak Apps Script → tahu kalau jembatan ke Google Sheet macet
+   • input saya selesai / gagal masuk Sheet → notifikasi
+   ===================================================================== */
+var SY = { ver: null, d: null, seen: ls('wk_seen') || 0, gagal: 0, at: 0, busy: false };
+function idle(){ return !$('modalRoot').innerHTML && !CM.st && !CM.lib && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)); }
+function syncCek(force){
+  if (SY.busy || !S.token || (document.hidden && !force)) return; SY.busy = true;
+  rpc('app_sync', { p_token: S.token }).then(function(d){
+    SY.busy = false; SY.d = d; SY.at = Date.now(); SY.gagal = 0;
+    var old = SY.ver || {}, v = d.ver || {}, first = !SY.ver, ch = function(k){ return !first && old[k] !== v[k]; };
+    SY.ver = v;
+    // notifikasi hasil input saya
+    var akhir = (d.saya && d.saya.akhir) || [], baru = akhir.filter(function(a){ return a.id > SY.seen; });
+    if (SY.seen && baru.length) {
+      var g = baru.filter(function(a){ return a.status === 'GAGAL'; }), ok = baru.length - g.length;
+      if (g.length) toast('✗ ' + g.length + ' input gagal masuk Sheet: ' + kindLbl(g[0].kind) + ' ' + String(g[0].ref).replace('|', ' · ') + ' — ' + (g[0].msg || ''), 7000);
+      else if (ok) toast('✔ ' + (ok === 1 ? kindLbl(baru[0].kind) + ' ' + String(baru[0].ref).replace('|', ' · ') : ok + ' input') + ' sudah masuk Google Sheet', 3500);
+    }
+    if (akhir.length) SY.seen = Math.max(SY.seen, akhir[0].id); else if (!SY.seen) SY.seen = 1;
+    ls('wk_seen', SY.seen);
+    // muat ulang hanya data yang berubah
+    if (idle()) {
+      if (S.tab === 'inb' && (ch('inb') || ch('grn') || force)) inbRefresh();
+      else if (S.tab === 'count' && (ch('cnt') || force)) cLoad(true);
+      else if (S.tab === 'sw' && !S.sx.rak && (ch('sw') || force)) pgSw();
+      else if (S.tab === 'home' && (ch('inb') || ch('grn') || ch('sw') || ch('cnt') || ch('act'))) pgHome();
+      else if (S.tab === 'akun' && ch('act')) pgAkun();
+    }
+    syncPill();
+  }).catch(function(e){ SY.busy = false; SY.gagal++; if (e.code === 'SESI_HABIS') { toast('Sesi habis, login ulang.'); logout(true); } syncPill(); });
+}
+function syncInfo(){
+  var d = SY.d || {}, b = d.beat || {}, tk = b.tick, sy = b.sync, me = d.saya || {};
+  var tickD = tk ? tk.detik : null, lokal = S.queue.length, antreSaya = (me.baru || 0) + (me.cnt || 0);
+  var st = 'ok', txt = 'Tersinkron';
+  if (!SY.d && !SY.gagal) { st = ''; txt = 'Cek…'; }
+  else if (!navigator.onLine || SY.gagal >= 2) { st = 'bad'; txt = 'Offline' + (lokal ? ' · ' + lokal + ' di HP' : ''); }
+  else if (tickD == null || tickD > 240) { st = 'bad'; txt = 'Sheet terlambat'; }
+  else if (lokal || antreSaya) { st = 'run'; txt = (lokal + antreSaya) + ' ke Sheet'; }
+  else if ((d.antre_tertua || 0) > 300) { st = 'bad'; txt = 'Antrean macet'; }
+  return { st: st, txt: txt, tickD: tickD, syncD: sy ? sy.detik : null, tk: tk, lokal: lokal, me: me, d: d };
+}
+function syncPill(){ var b = $('bSync'); if (!b) return; var x = syncInfo(); b.className = 'syncp ' + x.st; $('syncT').textContent = x.txt; }
+function agoTxt(s){ if (s == null) return 'belum pernah'; if (s < 60) return s + ' dtk lalu'; if (s < 3600) return Math.round(s / 60) + ' mnt lalu'; return Math.round(s / 3600) + ' jam lalu'; }
+$('bSync').onclick = function(){
+  var x = syncInfo(), d = x.d, inf = (x.tk && x.tk.info) || {};
+  modal('<h3>Status sinkron</h3><p class="desc">Aplikasi ↔ Supabase ↔ Google Sheet (web lama)</p>' +
+    (x.tickD == null || x.tickD > 240 ? '<div class="note warn" style="margin-bottom:10px">Apps Script belum mengirim detak (' + agoTxt(x.tickD) + '). Input tetap aman tersimpan, tapi belum masuk Google Sheet. Kabari supervisor.</div>' : '') +
+    '<div class="card" style="padding:4px 14px">' +
+      '<div class="srow"><span>Koneksi aplikasi</span><b>' + (navigator.onLine && SY.gagal < 2 ? '🟢 Online · cek ' + agoTxt(Math.round((Date.now() - SY.at) / 1000)) : '🔴 Offline') + '</b></div>' +
+      '<div class="srow"><span>Jembatan ke Sheet (tiap 1 mnt)</span><b>' + agoTxt(x.tickD) + (inf.detik != null ? ' · ' + inf.detik + ' dtk' : '') + '</b></div>' +
+      '<div class="srow"><span>Sinkron penuh (tiap 5 mnt)</span><b>' + agoTxt(x.syncD) + '</b></div>' +
+      '<div class="srow"><span>Input saya di HP (offline)</span><b>' + x.lokal + '</b></div>' +
+      '<div class="srow"><span>Input saya menunggu masuk Sheet</span><b>' + ((x.me.baru || 0) + (x.me.cnt || 0)) + '</b></div>' +
+      '<div class="srow"><span>Antrean semua user</span><b>' + fmt(d.antre || 0) + (d.antre_tertua ? ' · tertua ' + agoTxt(d.antre_tertua) : '') + '</b></div>' +
+      (x.me.cnt_err ? '<div class="srow"><span>Counting saya gagal sinkron</span><b style="color:var(--bad)">' + x.me.cnt_err + '</b></div>' : '') +
+    '</div>' +
+    ((inf.err || []).length ? '<div class="note warn" style="margin-top:10px"><b>Pesan terakhir Apps Script</b>' + inf.err.map(function(e){ return '<div class="small" style="margin-top:4px">' + esc(e) + '</div>'; }).join('') + '</div>' : '') +
+    '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button>' + (x.lokal ? '<button class="btn" onclick="closeModal();flush()">Kirim ' + x.lokal + ' input HP</button>' : '') + '<button class="btn pri" onclick="closeModal();syncCek(true);go(S.tab,true)">↻ Segarkan</button></div>');
+};
 function inbRefresh(){
   Promise.all([call('inb_data').then(function(d){ S.inb = d; ls('wk_inb', d); }), call('grn_data').then(function(d){ S.grn = d; ls('wk_grn', d); }).catch(function(){})])
-    .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb' && !$('modalRoot').innerHTML && !CM.st && !CM.lib && !(document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName))) ibRender(); }).catch(function(){});
+    .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb' && idle()) ibRender(); }).catch(function(){});
 }
-setInterval(function(){ if (!document.hidden && S.token && S.tab === 'inb') inbRefresh(); }, 20000);
-/* ---------- segarkan data tiap 60 detik saat halaman terbuka ---------- */
-setInterval(function(){
-  if (document.hidden || !S.token || $('modalRoot').innerHTML || CM.st || CM.lib) return;
-  if (S.tab === 'count') cLoad(true);
-  else if (S.tab === 'home') pgHome();
-}, 60000);
+setInterval(function(){ syncCek(false); }, 10000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.token) { syncCek(true); flush(); } });
+window.addEventListener('online', function(){ syncCek(true); });
 
 /* ---------- mulai ---------- */
 S.token = ls('wk_tok') || ls('ct_tok'); S.me = ls('wk_me') || ls('ct_me');
