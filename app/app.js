@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.4.1';
+var APP_VER = '1.5.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -33,6 +33,21 @@ function snd(kind){
     else { tone(1046, 0, .1, 'square', .28); tone(1568, .11, .16, 'square', .28); }
   } catch (e) {}
   if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40);
+}
+/* ucapan: APK (Android TextToSpeech lewat window.WmsTTS) → browser (speechSynthesis) → kalau tidak ada, bunyi biasa */
+function suaraMode(){ return ls('wk_suara') || 'ucap'; }
+function ucapBisa(){ try { if (window.WmsTTS && WmsTTS.ready()) return true; } catch (e) {} return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+function ucap(t){
+  try { if (window.WmsTTS && WmsTTS.ready()) { WmsTTS.speak(t); return true; } } catch (e) {}
+  try { if (window.speechSynthesis && window.SpeechSynthesisUtterance) { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = 'id-ID'; u.rate = 1.2; speechSynthesis.speak(u); return true; } } catch (e) {}
+  return false;
+}
+/** umpan balik scan: kind ok/err/half; kata = yang diucapkan (mode ucapan) */
+function scanFb(kind, kata){
+  var m = suaraMode();
+  if (m === 'mati') { if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40); return; }
+  if (m === 'ucap' && kata && ucap(kata)) { if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40); return; }
+  snd(kind);
 }
 /* WebView/Chrome hanya mengizinkan suara setelah layar disentuh: buka kunci audio di sentuhan pertama */
 ['pointerdown', 'touchstart', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function(){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }, { passive: true, capture: true }); });
@@ -594,16 +609,16 @@ function swPairUi(){
 function swPairHit(code){
   var c = up(code); if (!c) return null; var r;
   if (!S.swp.sku) {
-    if (swIsRak(c)) r = { ok: false, msg: '✗ ' + c + ' itu LOKASI — scan SKU dulu' };
-    else { S.swp.sku = c; r = { ok: true, snd: 'half', msg: 'SKU ' + c + ' ✔ — sekarang scan lokasi' }; }
+    if (swIsRak(c)) r = { ok: false, say: 'tidak sesuai', msg: '✗ ' + c + ' itu LOKASI — scan SKU dulu' };
+    else { S.swp.sku = c; r = { ok: true, snd: 'half', say: '', msg: 'SKU ' + c + ' ✔ — sekarang scan lokasi' }; }
   } else {
     if (!swIsRak(c)) {
       if (c === S.swp.sku) return null;
-      r = { ok: false, msg: '✗ ' + c + ' bukan lokasi — scan LOKASI untuk ' + S.swp.sku };
+      r = { ok: false, say: 'tidak sesuai', msg: '✗ ' + c + ' bukan lokasi — scan LOKASI untuk ' + S.swp.sku };
     } else {
       var x = S.swb.raks[c] = S.swb.raks[c] || {}; x[S.swp.sku] = (x[S.swp.sku] || 0) + 1;
       S.swb.log.unshift([S.swp.sku, c, Date.now()]); S.swb.log = S.swb.log.slice(0, 50); ls('wk_swb', S.swb);
-      S.swp.n++; r = { ok: true, msg: '✔ ' + S.swp.sku + ' → ' + c + ' (' + x[S.swp.sku] + ')' }; S.swp.sku = '';
+      S.swp.n++; r = { ok: true, say: 'sesuai', msg: '✔ ' + S.swp.sku + ' → ' + c + ' (' + x[S.swp.sku] + ')' }; S.swp.sku = '';
     }
   }
   swPairUi(); return r;
@@ -799,12 +814,15 @@ function pgAkun(){
   var m = S.me || {};
   $('page').innerHTML = '<div class="card" style="display:flex;gap:12px;align-items:center"><div class="thumb" style="border-radius:50%;background:var(--pri);color:#fff;font-weight:800;font-size:20px">' + esc((m.nama || '?').slice(0, 2).toUpperCase()) + '</div><div style="flex:1"><b style="font-size:16px">' + esc(m.nama) + '</b><div class="small muted">' + esc(m.email || '') + ' · ' + esc(m.role || '') + '</div></div></div>' +
     '<div class="sec">Input saya (status masuk Google Sheet)</div><div id="akA">' + loading() + '</div>' +
+    '<div class="sec">Suara saat scan</div><div class="card"><div class="seg" id="akSuara" style="display:flex;gap:6px">' + [['ucap', '🗣 Ucapan'], ['bunyi', '🔔 Bunyi'], ['mati', '🔇 Getar saja']].map(function(o){ return '<button class="btn sm' + (suaraMode() === o[0] ? ' pri' : '') + '" data-v="' + o[0] + '" style="flex:1;justify-content:center">' + o[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="small muted" style="margin-top:8px">Ucapan: "sesuai" / "tidak sesuai". ' + (ucapBisa() ? '' : '<b style="color:var(--bad)">HP ini belum mendukung ucapan – install ulang APK terbaru.</b> ') + '<a onclick="scanFb(\'ok\',\'sesuai\')" style="text-decoration:underline;cursor:pointer">Tes</a></div></div>' +
     '<div class="sec">Lainnya</div><div class="card akl" style="display:grid;gap:8px">' +
       '<a class="btn" href="' + WEB_LAMA + '" target="_blank" rel="noopener">' + svg('web') + '<span>Buka web lengkap (VERTICAL WMS KAPUK)</span></a>' +
       (m.spv ? '<a class="btn" href="../dashboard/">' + svg('count') + '<span>Dashboard DCC</span></a>' : '') +
       '<button class="btn" onclick="location.reload()">' + svg('ref') + '<span>Muat ulang aplikasi</span></button>' +
       '<button class="btn danger" onclick="logout()">' + svg('out') + '<span>Keluar</span></button></div>' +
     '<div class="small muted" style="text-align:center;margin-top:16px">WMS KAPUK · versi ' + APP_VER + '<br>PT. Vertical Solusi Nusantara</div>';
+  $('akSuara').onclick = function(e){ var b = e.target.closest('[data-v]'); if (!b) return; ls('wk_suara', b.dataset.v); pgAkun(); scanFb('ok', 'sesuai'); };
   call('app_my_actions').then(function(L){
     var st = { BARU: ['t-gray', '↻ antre'], SELESAI: ['t-ok', '✔ masuk Sheet'], GAGAL: ['t-bad', 'gagal'], DIABAIKAN: ['t-gray', 'diabaikan spv'] };
     $('akA').innerHTML = (S.queue.length ? '<div class="note warn" style="margin-bottom:8px">' + S.queue.length + ' input masih di HP: ' + S.queue.map(function(q){ return esc(q.label || q.fn); }).join(', ') + '</div>' : '') +
@@ -857,7 +875,7 @@ function hit(code){
     var now = Date.now(); if (code === CM.last && now - CM.lastT < 1200) return; CM.last = code; CM.lastT = now;
     var t = CM.cb && CM.cb(code);
     if (t === null) return;
-    if (t && typeof t === 'object') { snd(t.snd || (t.ok ? 'ok' : 'err')); $('cLast').textContent = t.msg; $('cLast').style.background = t.ok ? 'rgba(22,163,74,.94)' : 'rgba(220,38,38,.95)'; $('cLast').classList.remove('hide'); }
+    if (t && typeof t === 'object') { if (t.say !== undefined) scanFb(t.snd || (t.ok ? 'ok' : 'err'), t.say); else snd(t.snd || (t.ok ? 'ok' : 'err')); $('cLast').textContent = t.msg; $('cLast').style.background = t.ok ? 'rgba(22,163,74,.94)' : 'rgba(220,38,38,.95)'; $('cLast').classList.remove('hide'); }
     else { beep(); if (t) { $('cLast').textContent = t; $('cLast').style.background = ''; $('cLast').classList.remove('hide'); } }
     return;
   }
