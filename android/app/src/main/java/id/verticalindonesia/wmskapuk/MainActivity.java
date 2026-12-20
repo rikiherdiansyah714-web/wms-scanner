@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.webkit.JavascriptInterface;
+import java.util.Locale;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
@@ -35,6 +38,18 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pendingPerm;
     private ValueCallback<Uri[]> fileCb;
+    private TextToSpeech tts;
+    private boolean ttsOk = false;
+
+    /** Suara ucapan untuk web (window.WmsTTS): "sesuai", "salah, scan lokasi", dst. */
+    public class TtsBridge {
+        @JavascriptInterface public boolean ready() { return ttsOk; }
+        @JavascriptInterface public void speak(String text) {
+            if (!ttsOk || text == null) return;
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "wms" + System.currentTimeMillis());
+        }
+        @JavascriptInterface public void stop() { if (tts != null) tts.stop(); }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -54,6 +69,15 @@ public class MainActivity extends Activity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setUserAgentString(s.getUserAgentString() + " WMSKAPUK-APK/1");
         CookieManager.getInstance().setAcceptCookie(true);
+
+        tts = new TextToSpeech(this, st -> {
+            if (st != TextToSpeech.SUCCESS) return;
+            int r = tts.setLanguage(new Locale("id", "ID"));
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.getDefault());
+            tts.setSpeechRate(1.25f);
+            ttsOk = true;
+        });
+        web.addJavascriptInterface(new TtsBridge(), "WmsTTS");
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -150,6 +174,12 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         if (web != null) web.saveState(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
     }
 
     @Override
