@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.2.0';
+var APP_VER = '1.3.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -22,6 +22,18 @@ function fmt(x){ return Number(x || 0).toLocaleString('id-ID'); }
 function ls(k, v){ try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
 function toast(m, ms){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms || 2800); }
 function loading(m){ return '<div class="loading"><span class="spin dark"></span>' + esc(m || 'Memuat…') + '</div>'; }
+/* suara: ok = 2 nada naik (berhasil), err = dengung rendah 2x (gagal / urutan salah) */
+var AC = null;
+function snd(kind){
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    var t = AC.currentTime, tone = function(f, st, dur, type, vol){ var o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t + st); g.gain.exponentialRampToValueAtTime(.001, t + st + dur); o.connect(g); g.connect(AC.destination); o.start(t + st); o.stop(t + st + dur + .02); };
+    if (kind === 'err') { tone(220, 0, .22, 'square', .18); tone(160, .26, .32, 'square', .18); }
+    else if (kind === 'half') tone(1320, 0, .09, 'sine', .22);
+    else { tone(1046, 0, .09, 'sine', .25); tone(1568, .1, .14, 'sine', .25); }
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40);
+}
 function beep(f){ try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = f || 1800; g.gain.value = .12; o.connect(g); g.connect(c.destination); o.start(); setTimeout(function(){ o.stop(); c.close(); }, 80); } catch (e) {} if (navigator.vibrate) navigator.vibrate(50); }
 var IC = {
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -520,7 +532,7 @@ function grnTask(gr){
    ===================================================================== */
 var SW_RAK_RE = /^(GE|PF|GC|STORAGE|STAGING|RAK|RACK|LOC|DEFAULT)[-_ ]/i;
 function pgSw(){
-  setTitle('Sweeping', 'Scan rak lalu scan barang');
+  setTitle('Sweeping', 'Scan SKU lalu lokasi');
   $('page').innerHTML = loading();
   var c = ls('wk_sw'); if (c && !S.sw) S.sw = c;
   if (S.sw) swRender();
@@ -535,13 +547,17 @@ function swRender(){
   if (!S.sx.sesi && A.length === 1) S.sx.sesi = A[0].id;
   var s = swSesi(), raks = ((S.sw && S.sw.raks) || []).filter(function(r){ return r.sesi === S.sx.sesi; }).sort(function(a, b){ return a.rak < b.rak ? -1 : 1; });
   $('page').innerHTML = '<div class="cnt-bar"><label class="small" style="font-weight:700;color:var(--ink2)">Sesi sweeping</label><select class="sel" id="swS" style="width:100%;margin-top:6px"><option value="">— pilih sesi aktif —</option>' + A.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.sx.sesi ? ' selected' : '') + '>' + esc(x.nama) + ' · ' + x.rak + ' rak</option>'; }).join('') + '</select>' +
-    (s ? '<div class="cnt-top" style="margin-top:12px"><div class="search">' + svg('search') + '<input id="swQ" placeholder="Scan / ketik kode rak" autocomplete="off" style="text-transform:uppercase"></div><button class="scan-btn" id="swScan">' + svg('scan') + '<span>Rak</span></button></div>' +
+    (s ? '<button class="btn pri" id="swPair" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px">' + svg('scan') + '<span>Mulai scan: SKU → Lokasi</span></button>' + swBufHtml() +
+      '<div class="small muted" style="margin-top:12px">Atau buka per rak (scan rak dulu, lalu barang):</div><div class="cnt-top" style="margin-top:6px"><div class="search">' + svg('search') + '<input id="swQ" placeholder="Scan / ketik kode rak" autocomplete="off" style="text-transform:uppercase"></div><button class="scan-btn" id="swScan">' + svg('scan') + '<span>Rak</span></button></div>' +
       '<div class="prog-line"><span>' + raks.length + ' rak sudah disweep</span><span>' + fmt(raks.reduce(function(a, r){ return a + n(r.pcs); }, 0)) + ' pcs</span></div>' : '') + '</div>' +
     (!A.length ? '<div class="card empty">Belum ada sesi sweeping yang aktif.<div class="small" style="margin-top:6px">Supervisor membuat sesi baru di web (Stock Opname ▸ Sweeping).</div></div>' : '') +
     (s ? '<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px"><input class="txt" id="swCari" placeholder="Cari SKU: di rak mana?" style="flex:1;min-width:0"><button class="btn" id="swCariS">' + svg('scan') + '</button><button class="btn pri" id="swCariGo">Cari</button></div><div id="swCariR"></div></div>' +
       (raks.length ? '<div class="sec">Rak sesi ini</div>' + raks.map(function(r){ return '<div class="sw-it" onclick="swBuka(\'' + esc(r.rak) + '\')"><div class="s"><div style="color:var(--pri)">' + esc(r.rak) + '</div><div class="small muted" style="font-weight:500">' + esc(r.pic || '') + ' · ' + esc(r.waktu || '') + (r.pend ? ' · ↻ ke Sheet' : '') + (r.err ? ' · <span style="color:var(--bad)">gagal: ' + esc(r.err) + '</span>' : '') + '</div></div><div class="q">' + fmt(r.pcs) + '</div></div>'; }).join('') : '') : '');
   $('swS').onchange = function(){ S.sx.sesi = this.value; swRender(); };
   if (!s) return;
+  $('swPair').onclick = swPairStart;
+  if ($('swBufSave')) $('swBufSave').onclick = function(){ swBufSimpan(this); };
+  if ($('swBufDel')) $('swBufDel').onclick = function(){ if (confirm('Buang ' + swBufN() + ' scan yang belum disimpan?')) { S.swb = { sesi: S.sx.sesi, raks: {}, log: [] }; ls('wk_swb', S.swb); swRender(); } };
   $('swQ').onkeydown = function(e){ if (e.key === 'Enter') swBuka(this.value); };
   $('swScan').onclick = function(){ openCam(swBuka); };
   var cari = function(){ var v = $('swCari').value.trim(); if (!v) return; $('swCariR').innerHTML = loading();
@@ -550,6 +566,68 @@ function swRender(){
   $('swCariGo').onclick = cari; $('swCari').onkeydown = function(e){ if (e.key === 'Enter') cari(); };
   $('swCariS').onclick = function(){ openCam(function(c){ $('swCari').value = c; cari(); }); };
 }
+/* ---------- Sweeping urutan SKU → Lokasi (kamera aktif terus) ---------- */
+S.swb = ls('wk_swb') || { sesi: '', raks: {}, log: [] };
+function swBufN(){ var t = 0; Object.keys(S.swb.raks).forEach(function(r){ Object.keys(S.swb.raks[r]).forEach(function(k){ t += S.swb.raks[r][k]; }); }); return t; }
+function swIsRak(c){ return SW_RAK_RE.test(c) || !!(S.rakSet && S.rakSet[c]) || !!rakSet()[c]; }
+function swBufHtml(){
+  if (S.swb.sesi !== S.sx.sesi || !swBufN()) return '';
+  var R = Object.keys(S.swb.raks).filter(function(r){ return Object.keys(S.swb.raks[r]).length; });
+  return '<div class="note warn" style="margin-top:10px"><b>' + swBufN() + ' scan di ' + R.length + ' lokasi belum disimpan</b>' +
+    '<div class="small" style="margin-top:4px">' + R.slice(0, 8).map(function(r){ var x = S.swb.raks[r]; return esc(r) + ': ' + Object.keys(x).map(function(k){ return esc(k) + ' ×' + x[k]; }).join(', '); }).join('<br>') + (R.length > 8 ? '<br>…' : '') + '</div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn sm pri" id="swBufSave">Simpan sekarang</button><button class="btn sm danger" id="swBufDel">Buang</button></div></div>';
+}
+function swPairStart(){
+  if (!S.sx.sesi) return toast('Pilih sesi dulu.');
+  if (S.swb.sesi !== S.sx.sesi) { if (swBufN() && !confirm('Ada scan sesi lain yang belum disimpan. Buang?')) return; S.swb = { sesi: S.sx.sesi, raks: {}, log: [] }; }
+  S.swp = { sku: '', n: 0 }; snd('half');
+  openCam(swPairHit, true); CM.onClose = function(){ swBufSimpan(null); };
+  swPairUi();
+}
+function swPairUi(){
+  var w = !S.swp.sku;
+  $('ct').innerHTML = (w ? '① Scan <b>SKU</b> barang' : '② Scan <b>LOKASI</b> untuk ' + esc(S.swp.sku)) + '<div style="font-size:12px;font-weight:600;opacity:.85;margin-top:2px">' + S.swp.n + ' pasang tercatat · tekan Selesai untuk simpan</div>';
+  $('ct').style.background = w ? 'rgba(37,99,235,.85)' : 'rgba(217,119,6,.9)';
+}
+function swPairHit(code){
+  var c = up(code); if (!c) return null; var r;
+  if (!S.swp.sku) {
+    if (swIsRak(c)) r = { ok: false, msg: '✗ ' + c + ' itu LOKASI — scan SKU dulu' };
+    else { S.swp.sku = c; r = { ok: true, snd: 'half', msg: 'SKU ' + c + ' ✔ — sekarang scan lokasi' }; }
+  } else {
+    if (!swIsRak(c)) {
+      if (c === S.swp.sku) return null;
+      r = { ok: false, msg: '✗ ' + c + ' bukan lokasi — scan LOKASI untuk ' + S.swp.sku };
+    } else {
+      var x = S.swb.raks[c] = S.swb.raks[c] || {}; x[S.swp.sku] = (x[S.swp.sku] || 0) + 1;
+      S.swb.log.unshift([S.swp.sku, c, Date.now()]); S.swb.log = S.swb.log.slice(0, 50); ls('wk_swb', S.swb);
+      S.swp.n++; r = { ok: true, msg: '✔ ' + S.swp.sku + ' → ' + c + ' (' + x[S.swp.sku] + ')' }; S.swp.sku = '';
+    }
+  }
+  swPairUi(); return r;
+}
+/** simpan buffer: per lokasi = isi lokasi itu yang sudah ada + scan baru (sw_save mengganti isi lokasi). */
+function swBufSimpan(b){
+  if (S.swb.sesi !== S.sx.sesi || !swBufN()) { swRender(); return; }
+  if (swBufSimpan.busy) return; swBufSimpan.busy = true; if (b) busy(b, true, 'Menyimpan…');
+  var R = Object.keys(S.swb.raks).filter(function(r){ return Object.keys(S.swb.raks[r]).length; }), ok = 0, gagal = 0;
+  var next = function(){
+    if (!R.length) { swBufSimpan.busy = false; toast(ok ? '✔ ' + ok + ' lokasi tersimpan' + (gagal ? ' · ' + gagal + ' menunggu sinyal' : '') : 'Belum tersimpan — dicoba lagi saat ada sinyal', 4000); snd(gagal ? 'err' : 'ok'); swRender(); return; }
+    var rak = R.shift(), add = S.swb.raks[rak];
+    call('sw_rak_get', { p_sesi: S.sx.sesi, p_rak: rak }).then(function(cur){
+      var m = {}, ord = []; (cur.items || []).forEach(function(x){ m[x.sku] = x.qty; ord.push(x.sku); });
+      Object.keys(add).forEach(function(k){ if (m[k] == null) { m[k] = 0; ord.push(k); } m[k] += add[k]; });
+      var items = ord.map(function(k){ return { sku: k, qty: m[k] }; });
+      return call('sw_save', { p_sesi: S.sx.sesi, p_rak: rak, p_items: items }).then(function(r){
+        delete S.swb.raks[rak]; ls('wk_swb', S.swb); ok++;
+        var L = (S.sw.raks = S.sw.raks || []), z = L.filter(function(y){ return y.sesi === S.sx.sesi && y.rak === rak; })[0];
+        if (!z) { z = { sesi: S.sx.sesi, rak: rak }; L.push(z); } Object.assign(z, { pcs: r.pcs, pic: S.me.nama, waktu: new Date().toLocaleString('id-ID'), pend: true, err: null });
+      });
+    }).catch(function(e){ gagal++; if (e.code !== 'NET') toast('Lokasi ' + rak + ': ' + e.message, 5000); }).then(next);
+  };
+  next();
+}
+window.addEventListener('online', function(){ if (S.tab === 'sw' && swBufN()) swBufSimpan(null); });
 function swBuka(rak){
   rak = up(rak); if (!rak) return; if (!S.sx.sesi) return toast('Pilih sesi dulu.');
   S.sx.rak = rak; S.sx.items = {}; S.sx.order = []; S.sx.sistem = []; S.sx.dirty = 0; S.sx.loading = true; swScanRender();
@@ -661,15 +739,20 @@ function hit(code){
   code = String(code).trim();
   if (CM.cont) {
     var now = Date.now(); if (code === CM.last && now - CM.lastT < 1200) return; CM.last = code; CM.lastT = now;
-    beep(); var t = CM.cb && CM.cb(code); if (t) { $('cLast').textContent = t; $('cLast').classList.remove('hide'); }
+    var t = CM.cb && CM.cb(code);
+    if (t === null) return;
+    if (t && typeof t === 'object') { snd(t.snd || (t.ok ? 'ok' : 'err')); $('cLast').textContent = t.msg; $('cLast').style.background = t.ok ? 'rgba(22,163,74,.94)' : 'rgba(220,38,38,.95)'; $('cLast').classList.remove('hide'); }
+    else { beep(); if (t) { $('cLast').textContent = t; $('cLast').style.background = ''; $('cLast').classList.remove('hide'); } }
     return;
   }
   var cb = CM.cb; closeCam(); beep(); if (cb) cb(code);
 }
 function closeCam(){
+  var oc = CM.onClose; CM.onClose = null; CM.cb2 = null;
   try { if (CM.st) CM.st.getTracks().forEach(function(t){ t.stop(); }); } catch (e) {} CM.st = null; CM.tr = null;
   try { if (CM.lib) CM.lib.stop().catch(function(){}); } catch (e) {} CM.lib = null; CM.torch = false; CM.zoom = false;
-  $('cam').classList.add('hide');
+  $('cam').classList.add('hide'); $('ct').style.background = ''; $('cLast').style.background = '';
+  if (oc) setTimeout(oc, 0);
 }
 $('cClose').onclick = closeCam;
 document.addEventListener('visibilitychange', function(){ if (document.hidden && CM.st) closeCam(); });
