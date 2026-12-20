@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.3.0';
+var APP_VER = '1.3.1';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -858,6 +858,21 @@ function inbRefresh(){
     .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb' && idle()) ibRender(); }).catch(function(){});
 }
 setInterval(function(){ syncCek(false); }, 10000);
+/* ---------- pembaruan otomatis: cek version.json (tanpa cache) tiap buka & tiap 2 menit ---------- */
+function cekVersi(){
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    if (!j || !j.v || j.v === APP_VER) return;
+    if (ls('wk_upd') === j.v) return;                       // sudah dicoba sekali untuk versi ini
+    if (S.queue.length || ($('modalRoot').innerHTML) || CM.st || CM.lib || (S.swb && swBufN && swBufN())) return;  // jangan ganggu saat kerja
+    ls('wk_upd', j.v); toast('Memperbarui aplikasi ke versi ' + j.v + '…', 2500);
+    var go2 = function(){ location.replace('./?v=' + encodeURIComponent(j.v)); };
+    (window.caches ? caches.keys().then(function(k){ return Promise.all(k.map(function(x){ return caches.delete(x); })); }) : Promise.resolve())
+      .then(function(){ return navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(function(g){ if (g) return g.update(); }) : null; })
+      .catch(function(){}).then(function(){ setTimeout(go2, 800); });
+  }).catch(function(){});
+}
+cekVersi(); setInterval(function(){ if (!document.hidden) cekVersi(); }, 120000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) cekVersi(); });
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.token) { syncCek(true); flush(); } });
 window.addEventListener('online', function(){ syncCek(true); });
 

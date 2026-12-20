@@ -1,8 +1,8 @@
 /* Service worker WMS KAPUK (APK) – VERTICAL WMS KAPUK.
    Tampilan aplikasi disimpan di HP supaya cepat dibuka & tetap jalan saat offline.
    Data (Supabase) TIDAK pernah disimpan di sini; hasil hitung offline diantre oleh aplikasi sendiri. */
-var V = 'wmskapuk-v5';
-var SHELL = ['./', './index.html', './app.js?v=1.3.0', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var V = 'wmskapuk-v6';
+var SHELL = ['./', './index.html', './app.js?v=1.3.1', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
 
 self.addEventListener('install', function (e) {
@@ -16,10 +16,11 @@ self.addEventListener('fetch', function (e) {
   var r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || /supabase\.co$/.test(u.hostname)) return;            // API selalu langsung ke server
   if (r.mode === 'navigate') {                                                     // halaman: online dulu, offline pakai simpanan
-    e.respondWith(fetch(r).then(function (res) { var cp = res.clone(); caches.open(V).then(function (c) { c.put('./index.html', cp); }); return res; })
+    e.respondWith(fetch(r, { cache: 'no-store' }).then(function (res) { var cp = res.clone(); caches.open(V).then(function (c) { c.put('./index.html', cp); }); return res; })
       .catch(function () { return caches.match('./index.html'); }));
     return;
   }
+  if (/version\.json$/.test(u.pathname)) return;                                   // cek versi selalu ke server
   if (u.origin === location.origin || r.url === LIB) {                             // file aplikasi: simpanan dulu, perbarui di belakang
     e.respondWith(caches.match(r).then(function (hit) {
       var net = fetch(r).then(function (res) { if (res.ok) { var cp = res.clone(); caches.open(V).then(function (c) { c.put(r, cp); }); } return res; }).catch(function () { return hit; });
