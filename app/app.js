@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.4.0';
+var APP_VER = '1.4.1';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -28,13 +28,15 @@ function snd(kind){
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
     var t = AC.currentTime, tone = function(f, st, dur, type, vol){ var o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t + st); g.gain.exponentialRampToValueAtTime(.001, t + st + dur); o.connect(g); g.connect(AC.destination); o.start(t + st); o.stop(t + st + dur + .02); };
-    if (kind === 'err') { tone(220, 0, .22, 'square', .18); tone(160, .26, .32, 'square', .18); }
-    else if (kind === 'half') tone(1320, 0, .09, 'sine', .22);
-    else { tone(1046, 0, .09, 'sine', .25); tone(1568, .1, .14, 'sine', .25); }
+    if (kind === 'err') { tone(220, 0, .25, 'square', .35); tone(150, .3, .38, 'square', .35); }
+    else if (kind === 'half') tone(1320, 0, .12, 'square', .25);
+    else { tone(1046, 0, .1, 'square', .28); tone(1568, .11, .16, 'square', .28); }
   } catch (e) {}
   if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40);
 }
-function beep(f){ try { var c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = f || 1800; g.gain.value = .12; o.connect(g); g.connect(c.destination); o.start(); setTimeout(function(){ o.stop(); c.close(); }, 80); } catch (e) {} if (navigator.vibrate) navigator.vibrate(50); }
+/* WebView/Chrome hanya mengizinkan suara setelah layar disentuh: buka kunci audio di sentuhan pertama */
+['pointerdown', 'touchstart', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function(){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }, { passive: true, capture: true }); });
+function beep(f){ if (f && f < 600) snd('err'); else snd('half'); }
 var IC = {
   home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   count: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M11 8v8M15 8v8M18 8v8"/>',
@@ -533,7 +535,7 @@ function grnTask(gr){
    ===================================================================== */
 var SW_RAK_RE = /^(GE|PF|GC|STORAGE|STAGING|RAK|RACK|LOC|DEFAULT)[-_ ]/i;
 function pgSw(){
-  setTitle('Sweeping', 'Scan SKU lalu lokasi');
+  setTitle('Sweeping', 'Scan SKU lalu lokasi · v' + APP_VER);
   $('page').innerHTML = loading();
   var c = ls('wk_sw'); if (c && !S.sw) S.sw = c;
   if (S.sw) swRender();
@@ -549,7 +551,7 @@ function swRender(){
   var s = swSesi(), raks = ((S.sw && S.sw.raks) || []).filter(function(r){ return r.sesi === S.sx.sesi; }).sort(function(a, b){ return a.rak < b.rak ? -1 : 1; });
   $('page').innerHTML = '<div class="cnt-bar"><label class="small" style="font-weight:700;color:var(--ink2)">Sesi sweeping</label><select class="sel" id="swS" style="width:100%;margin-top:6px"><option value="">— pilih sesi aktif —</option>' + A.map(function(x){ return '<option value="' + esc(x.id) + '"' + (x.id === S.sx.sesi ? ' selected' : '') + '>' + esc(x.nama) + ' · ' + x.rak + ' rak</option>'; }).join('') + '</select>' +
     (s ? '<button class="btn pri" id="swPair" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px">' + svg('scan') + '<span>Mulai scan: SKU → Lokasi</span></button>' + swBufHtml() +
-      '<div class="small muted" style="margin-top:12px">Atau buka per rak (scan rak dulu, lalu barang):</div><div class="cnt-top" style="margin-top:6px"><div class="search">' + svg('search') + '<input id="swQ" placeholder="Scan / ketik kode rak" autocomplete="off" style="text-transform:uppercase"></div><button class="scan-btn" id="swScan">' + svg('scan') + '<span>Rak</span></button></div>' +
+      '<div class="small muted" style="margin-top:12px">Atau ketik kode rak untuk lihat / ubah isi rak:</div><div class="cnt-top" style="margin-top:6px"><div class="search">' + svg('search') + '<input id="swQ" placeholder="Scan / ketik kode rak" autocomplete="off" style="text-transform:uppercase"></div></div>' +
       '<div class="prog-line"><span>' + raks.length + ' rak sudah disweep</span><span>' + fmt(raks.reduce(function(a, r){ return a + n(r.pcs); }, 0)) + ' pcs</span></div>' : '') + '</div>' +
     (!A.length ? '<div class="card empty">Belum ada sesi sweeping yang aktif.<div class="small" style="margin-top:6px">Supervisor membuat sesi baru di web (Stock Opname ▸ Sweeping).</div></div>' : '') +
     (s ? '<div class="card" style="margin-bottom:10px"><div style="display:flex;gap:8px"><input class="txt" id="swCari" placeholder="Cari SKU: di rak mana?" style="flex:1;min-width:0"><button class="btn" id="swCariS">' + svg('scan') + '</button><button class="btn pri" id="swCariGo">Cari</button></div><div id="swCariR"></div></div>' +
@@ -560,7 +562,6 @@ function swRender(){
   if ($('swBufSave')) $('swBufSave').onclick = function(){ swBufSimpan(this); };
   if ($('swBufDel')) $('swBufDel').onclick = function(){ if (confirm('Buang ' + swBufN() + ' scan yang belum disimpan?')) { S.swb = { sesi: S.sx.sesi, raks: {}, log: [] }; ls('wk_swb', S.swb); swRender(); } };
   $('swQ').onkeydown = function(e){ if (e.key === 'Enter') swBuka(this.value); };
-  $('swScan').onclick = function(){ openCam(swBuka); };
   var cari = function(){ var v = $('swCari').value.trim(); if (!v) return; $('swCariR').innerHTML = loading();
     call('sw_cari', { p_q: v }).then(function(r){ $('swCariR').innerHTML = '<div class="small" style="margin-top:10px"><b>Sistem:</b> ' + (r.sistem.length ? r.sistem.map(function(x){ return esc(x.rak) + ' (' + x.qty + ')'; }).join(', ') : '-') + '</div><div class="small" style="margin-top:4px"><b>Fisik (sweeping):</b> ' + (r.fisik.length ? r.fisik.map(function(x){ return esc(x.rak) + ' (' + x.qty + ')'; }).join(', ') : 'belum ketemu') + '</div>'; })
       .catch(function(e){ $('swCariR').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; }); };
