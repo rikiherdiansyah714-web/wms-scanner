@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.1.0';
+var APP_VER = '1.2.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -120,7 +120,7 @@ function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
   S.queue = ls('wk_queue') || []; qBadge(); net();
   var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
-  go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false);
+  go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false); rakLoad(false);
 }
 
 /* =====================================================================
@@ -151,9 +151,10 @@ function homeRender(){
     (S.queue.length ? '<div class="note warn" style="margin-bottom:12px">' + S.queue.length + ' input masih di HP (belum terkirim). Tekan ↻ di atas saat ada sinyal.</div>' : '') +
     (gagal.length ? '<div class="note warn" style="margin-bottom:12px"><b>' + gagal.length + ' input gagal masuk Google Sheet</b>' + gagal.map(function(g){ return '<div class="small" style="margin-top:4px">' + esc(g.jam) + ' · ' + esc(kindLbl(g.kind)) + ' ' + esc(g.ref) + ' — ' + esc(g.msg) + '</div>'; }).join('') + '<div class="small" style="margin-top:6px">Perbaiki lewat menu yang sama, lalu simpan ulang.</div></div>' : '') +
     '<div class="hgrid">' + cards.join('') + '</div>' +
+    (m.spv && SY.d && SY.d.gagal_semua ? '<button class="note warn" style="width:100%;text-align:left;margin-bottom:12px;border:1px solid #fecaca;cursor:pointer;font:inherit" onclick="gagalOpen()"><b>⚠ ' + SY.d.gagal_semua + ' input tim gagal masuk Google Sheet</b><div class="small" style="margin-top:4px">Ketuk untuk lihat, kirim ulang, atau abaikan.</div></button>' : '') +
     (m.spv ? '<div class="sec">Supervisor</div><div class="card"><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>Counting hari ini</span><b>' + (c.total ? Math.round(c.done / c.total * 100) : 0) + '%</b></div><div class="bar"><div style="width:' + (c.total ? Math.round(c.done / c.total * 100) : 0) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(c.selisih) + ' baris selisih · antrean ke Sheet ' + fmt(h.antre) + '</div>' +
-      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><a class="btn sm" href="../dashboard/">' + svg('count') + '<span>Dashboard DCC</span></a><a class="btn sm" href="' + WEB_LAMA + '" target="_blank" rel="noopener">' + svg('web') + '<span>Web lengkap</span></a></div></div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" onclick="gagalOpen()">⚠ <span>Input gagal</span></button><a class="btn sm" href="../dashboard/">' + svg('count') + '<span>Dashboard DCC</span></a><a class="btn sm" href="' + WEB_LAMA + '" target="_blank" rel="noopener">' + svg('web') + '<span>Web lengkap</span></a></div></div>' : '') +
     '<div class="small muted" style="text-align:center;margin-top:18px">Input dari aplikasi masuk ke Google Sheet ±1 menit · versi ' + APP_VER + '</div>';
 }
 function kindLbl(k){ return ({ RECEIVE: 'Receiving', PUTAWAY: 'Putaway', GRN_SAVE: 'Validasi GRN', SW_SAVE: 'Sweeping' })[k] || k; }
@@ -400,17 +401,19 @@ function putOpen(id){
   var sug = (l.sug || []).slice(0, 6);
   modal('<div class="small" style="color:var(--pri);font-weight:800">' + esc(l.po) + ' · palet ' + esc(l.palet || '-') + '</div><h3 style="word-break:break-all">' + esc(l.sku) + '</h3><p class="desc">' + esc(l.nama || '') + '</p>' +
     '<div class="cmp"><div><div class="l">Qty Good</div><div class="v">' + fmt(l.good) + '</div></div><div><div class="l">Putaway</div><div class="v" id="pTot">-</div></div><div><div class="l">Sisa</div><div class="v" id="pSisa">-</div></div></div>' +
-    '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
+    '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
       (sug.length ? '<div class="sug"><span class="small muted" style="align-self:center">Rak sebelumnya:</span>' + sug.map(function(x){ return '<button type="button" class="btn sm" onclick="putFill(this.textContent)">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
-      (sug.indexOf('STAGING INBOUND') < 0 ? '<div class="sug"><button type="button" class="btn sm" onclick="putFill(\'STAGING INBOUND\')">STAGING INBOUND</button></div>' : '') + '</div>' +
+      (sug.indexOf('STAGING INBOUND') < 0 ? '<div class="sug"><button type="button" class="btn sm" onclick="putFill(\'STAGING INBOUND\')">STAGING INBOUND</button></div>' : '') + '<div id="pWarn"></div></div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button><button class="btn pri" id="pSave" style="flex:1;justify-content:center">Simpan putaway</button></div>',
     function(){
-      S.putCur = l; [1, 2, 3].forEach(function(k){ $('pq' + k).oninput = putPrev; }); putPrev();
+      S.putCur = l; S.putOk = ''; [1, 2, 3].forEach(function(k){ $('pq' + k).oninput = putPrev; $('pr' + k).onchange = rakCekPut; $('pr' + k).onblur = rakCekPut; }); putPrev(); rakCekPut();
       setTimeout(function(){ if (!$('pr1').value) $('pr1').focus(); }, 120);
       $('pSave').onclick = function(){
         var rk = [1, 2, 3].map(function(k){ return { rak: up($('pr' + k).value), qty: $('pq' + k).value.trim() }; }).filter(function(r){ return r.rak || r.qty; });
         if (!rk.length) return toast('Isi minimal 1 lokasi rak + qty');
         if (putSum() > l.good) return toast('Total putaway melebihi Qty Good ' + l.good);
+        var asing = rakCekPut();
+        if (asing.length && S.putOk !== asing.join('|')) { S.putOk = asing.join('|'); $('pSave').innerHTML = 'Tetap simpan'; $('pWarn').scrollIntoView({ block: 'nearest' }); beep(400); return toast('Cek dulu kode rak ' + asing.join(', ') + '. Tekan "Tetap simpan" kalau sudah benar.', 4500); }
         var b = this; busy(b, true, 'Menyimpan…');
         kirim('inb_putaway', { p_id: l.id, p_racks: rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }) }, 'Putaway ' + l.sku).then(function(r){ Object.assign(l, r); done('Putaway ' + l.sku + ' tersimpan'); })
           .catch(function(e){ if (e.code === 'QUEUED') { l.locs = rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }); l.put = putSum(); l.pend = true; done('Sinyal hilang – disimpan di HP'); return; } busy(b, false); toast(e.message, 6000); });
@@ -419,7 +422,37 @@ function putOpen(id){
 }
 function putSum(){ return [1, 2, 3].reduce(function(s, k){ return s + n($('pq' + k).value); }, 0); }
 function putPrev(){ var t = putSum(), s = S.putCur.good - t; $('pTot').textContent = fmt(t); $('pSisa').textContent = fmt(s); $('pSisa').style.color = s === 0 ? 'var(--ok)' : s < 0 ? 'var(--bad)' : 'var(--warn)'; }
-function putFill(rak){ for (var k = 1; k <= 3; k++) { if (!$('pr' + k).value.trim()) { $('pr' + k).value = rak; if (!$('pq' + k).value) $('pq' + k).value = Math.max(0, S.putCur.good - putSum()); putPrev(); return; } } $('pr1').value = rak; putPrev(); }
+function putFill(rak){ for (var k = 1; k <= 3; k++) { if (!$('pr' + k).value.trim()) { $('pr' + k).value = rak; if (!$('pq' + k).value) $('pq' + k).value = Math.max(0, S.putCur.good - putSum()); putPrev(); rakCekPut(); return; } } $('pr1').value = rak; putPrev(); rakCekPut(); }
+
+/* ---------- cek kode rak (salah ketik) ---------- */
+S.rak = ls('wk_rak') || { at: 0, list: [] }; S.rakIdx = null;
+function rakLoad(force){
+  if (!S.token || (!force && Date.now() - (S.rak.at || 0) < 6 * 3600e3 && S.rak.list.length)) return Promise.resolve();
+  return call('rak_list').then(function(L){ S.rak = { at: Date.now(), list: L || [] }; S.rakIdx = null; ls('wk_rak', S.rak); }).catch(function(){});
+}
+function rakSet(){ if (!S.rakIdx) { S.rakIdx = {}; S.rak.list.forEach(function(r){ S.rakIdx[r] = 1; }); } return S.rakIdx; }
+function rakNorm(x){ return up(x).replace(/[\s\-_.\/]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2'); }
+function lev(a, b){ if (Math.abs(a.length - b.length) > 2) return 9; var d = []; for (var i = 0; i <= a.length; i++) { d[i] = [i]; } for (var j = 0; j <= b.length; j++) d[0][j] = j;
+  for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+function rakMirip(x){ var nx = rakNorm(x), out = [];
+  S.rak.list.forEach(function(r){ var nr = rakNorm(r), s = nr === nx ? 0 : lev(nx, nr); if (s <= 2) out.push([s, r]); });
+  return out.sort(function(a, b){ return a[0] - b[0] || (a[1] < b[1] ? -1 : 1); }).slice(0, 4).map(function(o){ return o[1]; }); }
+/** cek rak di form putaway: tampilkan peringatan + saran. Hasil: daftar rak yang tidak dikenal. */
+function rakCekPut(){
+  var w = $('pWarn'); if (!w) return []; if (!S.rak.list.length) { w.innerHTML = ''; return []; }
+  var set = rakSet(), asing = [], h = '';
+  [1, 2, 3].forEach(function(k){
+    var el = $('pr' + k), v = up(el.value); if (!v) { el.style.borderColor = ''; return; }
+    var ok = !!set[v]; el.style.borderColor = ok ? 'var(--ok)' : 'var(--bad)';
+    if (ok) return; asing.push(v);
+    var m = rakMirip(v);
+    h += '<div class="note warn" style="margin-top:8px"><b>Rak ' + esc(v) + ' tidak dikenal di sistem.</b>' + (m.length ? '<div class="small" style="margin-top:4px">Maksudnya:</div><div class="sug" style="margin-top:4px">' + m.map(function(x){ return '<button type="button" class="btn sm" onclick="rakGanti(' + k + ',\'' + esc(x).replace(/'/g, "\\'") + '\')">' + esc(x) + '</button>'; }).join('') + '</div>' : '<div class="small" style="margin-top:4px">Tidak ada rak yang mirip. Kalau ini rak baru, tetap boleh disimpan.</div>') + '</div>';
+  });
+  w.innerHTML = h;
+  if (S.putOk && S.putOk !== asing.join('|')) { S.putOk = ''; if ($('pSave')) $('pSave').innerHTML = 'Simpan putaway'; }
+  return asing;
+}
+function rakGanti(k, r){ $('pr' + k).value = r; rakCekPut(); }
 
 /* ---------- Validasi GRN ---------- */
 function grnRender(){
@@ -579,7 +612,7 @@ function pgAkun(){
       '<button class="btn danger" onclick="logout()">' + svg('out') + '<span>Keluar</span></button></div>' +
     '<div class="small muted" style="text-align:center;margin-top:16px">WMS KAPUK · versi ' + APP_VER + '<br>PT. Vertical Solusi Nusantara</div>';
   call('app_my_actions').then(function(L){
-    var st = { BARU: ['t-gray', '↻ antre'], SELESAI: ['t-ok', '✔ masuk Sheet'], GAGAL: ['t-bad', 'gagal'] };
+    var st = { BARU: ['t-gray', '↻ antre'], SELESAI: ['t-ok', '✔ masuk Sheet'], GAGAL: ['t-bad', 'gagal'], DIABAIKAN: ['t-gray', 'diabaikan spv'] };
     $('akA').innerHTML = (S.queue.length ? '<div class="note warn" style="margin-bottom:8px">' + S.queue.length + ' input masih di HP: ' + S.queue.map(function(q){ return esc(q.label || q.fn); }).join(', ') + '</div>' : '') +
       (L.length ? L.map(function(a){ var s = st[a.status] || ['t-gray', a.status]; return '<div class="sw-it"><div class="s" style="font-weight:600"><div>' + esc(kindLbl(a.kind)) + ' · ' + esc(a.ref) + '</div><div class="small muted" style="font-weight:500">' + esc(a.jam) + (a.msg ? ' · ' + esc(a.msg) : '') + '</div></div><span class="tag ' + s[0] + '">' + s[1] + '</span></div>'; }).join('') : '<div class="card empty">Belum ada input dari aplikasi.</div>');
   }).catch(function(e){ $('akA').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
@@ -674,11 +707,13 @@ function syncCek(force){
     if (akhir.length) SY.seen = Math.max(SY.seen, akhir[0].id); else if (!SY.seen) SY.seen = 1;
     ls('wk_seen', SY.seen);
     // muat ulang hanya data yang berubah
+    if (ch('sw')) rakLoad(true);
+    var gs = d.gagal_semua || 0, gsBerubah = SY.gs !== undefined && SY.gs !== gs; SY.gs = gs;
     if (idle()) {
       if (S.tab === 'inb' && (ch('inb') || ch('grn') || force)) inbRefresh();
       else if (S.tab === 'count' && (ch('cnt') || force)) cLoad(true);
       else if (S.tab === 'sw' && !S.sx.rak && (ch('sw') || force)) pgSw();
-      else if (S.tab === 'home' && (ch('inb') || ch('grn') || ch('sw') || ch('cnt') || ch('act'))) pgHome();
+      else if (S.tab === 'home' && (gsBerubah || ch('inb') || ch('grn') || ch('sw') || ch('cnt') || ch('act'))) pgHome();
       else if (S.tab === 'akun' && ch('act')) pgAkun();
     }
     syncPill();
@@ -693,6 +728,7 @@ function syncInfo(){
   else if (tickD == null || tickD > 240) { st = 'bad'; txt = 'Sheet terlambat'; }
   else if (lokal || antreSaya) { st = 'run'; txt = (lokal + antreSaya) + ' ke Sheet'; }
   else if ((d.antre_tertua || 0) > 300) { st = 'bad'; txt = 'Antrean macet'; }
+  else if (d.gagal_semua) { st = 'bad'; txt = d.gagal_semua + ' gagal'; }
   return { st: st, txt: txt, tickD: tickD, syncD: sy ? sy.detik : null, tk: tk, lokal: lokal, me: me, d: d };
 }
 function syncPill(){ var b = $('bSync'); if (!b) return; var x = syncInfo(); b.className = 'syncp ' + x.st; $('syncT').textContent = x.txt; }
@@ -711,8 +747,29 @@ $('bSync').onclick = function(){
       (x.me.cnt_err ? '<div class="srow"><span>Counting saya gagal sinkron</span><b style="color:var(--bad)">' + x.me.cnt_err + '</b></div>' : '') +
     '</div>' +
     ((inf.err || []).length ? '<div class="note warn" style="margin-top:10px"><b>Pesan terakhir Apps Script</b>' + inf.err.map(function(e){ return '<div class="small" style="margin-top:4px">' + esc(e) + '</div>'; }).join('') + '</div>' : '') +
+    (d.gagal_semua ? '<button class="btn danger" style="width:100%;justify-content:center;margin-top:10px" onclick="gagalOpen()">⚠ ' + d.gagal_semua + ' input tim gagal — lihat & tindak lanjuti</button>' : '') +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button>' + (x.lokal ? '<button class="btn" onclick="closeModal();flush()">Kirim ' + x.lokal + ' input HP</button>' : '') + '<button class="btn pri" onclick="closeModal();syncCek(true);go(S.tab,true)">↻ Segarkan</button></div>');
 };
+/* ---------- supervisor: input gagal masuk Sheet ---------- */
+function gagalOpen(){
+  modal('<h3>Input gagal masuk Google Sheet</h3><p class="desc">Semua user, 14 hari terakhir. Perbaiki datanya dulu di web kalau perlu, lalu kirim ulang.</p><div id="gfB">' + loading() + '</div><div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>');
+  call('app_gagal').then(function(r){
+    var A = r.aksi || [], C = r.cnt || [];
+    var row = function(t, sub, msg, btns){ return '<div class="card" style="padding:12px;margin-bottom:8px"><div style="font-weight:800;word-break:break-all">' + t + '</div><div class="small muted" style="margin-top:2px">' + sub + '</div><div class="small" style="margin-top:6px;color:var(--bad)">' + esc(msg || '-') + '</div><div style="display:flex;gap:8px;margin-top:10px">' + btns + '</div></div>'; };
+    $('gfB').innerHTML = (!A.length && !C.length ? '<div class="card empty">Tidak ada input yang gagal. 👍</div>' : '') +
+      (A.length ? '<div class="sec" style="margin-top:0">Receiving · Putaway · GRN · Sweeping (' + A.length + ')</div>' + A.map(function(a){
+        return row(esc(kindLbl(a.kind)) + ' · ' + esc(String(a.ref).replace('|', ' · ')), esc(a.oleh || '-') + ' · input ' + esc(a.jam) + ' · gagal ' + esc(a.gagal_jam || '-'), a.msg,
+          '<button class="btn sm pri" onclick="gagalAksi(this,\'action_retry\',' + a.id + ')">↻ Kirim ulang</button><button class="btn sm" onclick="gagalAksi(this,\'action_ignore\',' + a.id + ')">Abaikan</button>'); }).join('') : '') +
+      (C.length ? '<div class="sec">Counting (' + C.length + ')</div><div class="small muted" style="margin:-4px 0 8px">Counting dicoba ulang otomatis tiap menit. Abaikan hanya kalau sudah dibereskan manual di web.</div>' + C.map(function(c){
+        return row(esc(c.rak) + ' · ' + esc(c.sku), esc(c.pic || '-') + ' · DCC ' + esc(c.tgl) + ' · ' + esc(c.jam), c.msg,
+          '<button class="btn sm" onclick="gagalAksi(this,\'cnt_ignore\',\'' + esc(c.id).replace(/'/g, "\\'") + '\')">Abaikan</button>'); }).join('') : '');
+  }).catch(function(e){ $('gfB').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+}
+function gagalAksi(b, fn, id){
+  if (fn !== 'action_retry' && !confirm('Abaikan input ini? Data tidak akan dikirim ke Google Sheet.')) return;
+  busy(b, true); call(fn, { p_id: id }).then(function(r){ toast(r.msg, 3500); var c = b.closest('.card'); if (c) c.remove(); syncCek(true); })
+    .catch(function(e){ busy(b, false); toast(e.message, 5000); });
+}
 function inbRefresh(){
   Promise.all([call('inb_data').then(function(d){ S.inb = d; ls('wk_inb', d); }), call('grn_data').then(function(d){ S.grn = d; ls('wk_grn', d); }).catch(function(){})])
     .then(function(){ S.inbAt = new Date(); if (S.tab === 'inb' && idle()) ibRender(); }).catch(function(){});
