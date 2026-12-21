@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.5.0';
+var APP_VER = '1.6.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -431,7 +431,7 @@ function putOpen(id){
   var sug = (l.sug || []).slice(0, 6);
   modal('<div class="small" style="color:var(--pri);font-weight:800">' + esc(l.po) + ' · palet ' + esc(l.palet || '-') + '</div><h3 style="word-break:break-all">' + esc(l.sku) + '</h3><p class="desc">' + esc(l.nama || '') + '</p>' +
     '<div class="cmp"><div><div class="l">Qty Good</div><div class="v">' + fmt(l.good) + '</div></div><div><div class="l">Putaway</div><div class="v" id="pTot">-</div></div><div><div class="l">Sisa</div><div class="v" id="pSisa">-</div></div></div>' +
-    '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
+    dedBox(l) + '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
       (sug.length ? '<div class="sug"><span class="small muted" style="align-self:center">Rak sebelumnya:</span>' + sug.map(function(x){ return '<button type="button" class="btn sm" onclick="putFill(this.textContent)">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
       (sug.indexOf('STAGING INBOUND') < 0 ? '<div class="sug"><button type="button" class="btn sm" onclick="putFill(\'STAGING INBOUND\')">STAGING INBOUND</button></div>' : '') + '<div id="pWarn"></div></div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button><button class="btn pri" id="pSave" style="flex:1;justify-content:center">Simpan putaway</button></div>',
@@ -449,6 +449,15 @@ function putOpen(id){
           .catch(function(e){ if (e.code === 'QUEUED') { l.locs = rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }); l.put = putSum(); l.pend = true; done('Sinyal hilang – disimpan di HP'); return; } busy(b, false); toast(e.message, 6000); });
       };
     });
+}
+/* lokasi dedicated dari Mapping Lokasi */
+S.ded = {};
+function dedBox(l){
+  var k = up(l.sku), r = S.ded[k];
+  if (!r) { call('loc_dedicated', { p_skus: [k] }).then(function(m){ S.ded[k] = (m && m[k]) || []; if ($('pDed')) $('pDed').outerHTML = dedBox(l); }).catch(function(){}); return '<div id="pDed"></div>'; }
+  if (!r.length) return '<div id="pDed" class="small muted" style="margin:6px 0 10px">Belum ada lokasi dedicated untuk SKU ini.</div>';
+  return '<div id="pDed" style="margin:6px 0 12px;padding:10px 12px;border:2px solid var(--pri);border-radius:12px"><div class="small" style="font-weight:800;color:var(--pri)">📍 Lokasi dedicated</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
+    r.map(function(x){ return '<button type="button" class="btn sm pri" onclick="putFill(\'' + x + '\')">' + esc(x) + '</button>'; }).join('') + '</div><div class="small muted" style="margin-top:4px">Ketuk untuk isi lokasi rak.</div></div>';
 }
 function putSum(){ return [1, 2, 3].reduce(function(s, k){ return s + n($('pq' + k).value); }, 0); }
 function putPrev(){ var t = putSum(), s = S.putCur.good - t; $('pTot').textContent = fmt(t); $('pSisa').textContent = fmt(s); $('pSisa').style.color = s === 0 ? 'var(--ok)' : s < 0 ? 'var(--bad)' : 'var(--warn)'; }
