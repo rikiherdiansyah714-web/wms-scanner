@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.7.1';
+var APP_VER = '1.7.2';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1048,13 +1048,13 @@ function lkStat(lor){
 }
 function lkRender(){
   if (S.tab !== 'lok') return;
-  var I = LK.idx, all = lkStat(''), pc = function(a, b){ return b ? Math.round(a / b * 100) : 0; };
+  var I = LK.idx, all = lkStat(''), pc = function(a, b){ return b ? Math.round(a / b * 100) : 0; }, cariH = lkCariHtml();
   var list = Object.keys(I.R).map(function(k){ return I.R[k]; }).filter(function(r){
     if (LK.lor && r.lor !== LK.lor) return false;
     if (LK.f === 'belum' && r.tempel) return false;
     if (LK.f === 'sudah' && !r.tempel) return false;
     if (LK.f === 'beda' && r.cek !== 'BEDA' && r.cek !== 'TIDAK_DIKENAL') return false;
-    if (LK.q && r.kode.indexOf(up(LK.q)) < 0) return false;
+    if (LK.q && r.kode.indexOf(up(LK.q)) < 0 && !(LK.qRak && LK.qRak[r.kode])) return false;
     return true; });
   var tot = list.length; list = list.slice(0, 300);
   var KL = LK.d.klienList || [LK.d.klien];
@@ -1063,12 +1063,14 @@ function lkRender(){
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Progres tempel label</b><b style="font-size:20px">' + pc(all.tp, all.n) + '%</b></div>' +
       '<div class="bar"><div style="width:' + pc(all.tp, all.n) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
-      '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + svg('scan') + '<span>Scan QR label lokasi</span></button></div>' +
+      '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + svg('scan') + '<span>Scan QR label lokasi</span></button>' +
+      '<button class="btn" style="width:100%;justify-content:center;height:46px;margin-top:8px" onclick="lkScanCari()">' + svg('scan') + '<span>Cari barang: scan barcode → lokasinya</span></button></div>' +
+    cariH +
     '<div class="sec">Per lorong</div><div class="card" style="padding:8px 12px">' + I.lor.map(function(l){ var s = lkStat(l);
       return '<div onclick="LK.lor=LK.lor===\'' + l + '\'?\'\':\'' + l + '\';lkRender()" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer' + (LK.lor === l ? ';color:var(--pri)' : '') + '"><div style="display:flex;justify-content:space-between;font-size:13.5px"><b>Lorong ' + esc(l) + (LK.lor === l ? ' ✓' : '') + '</b><span>' + fmt(s.tp) + '/' + fmt(s.n) + ' · ' + pc(s.tp, s.n) + '%' + (s.beda ? ' · <span style="color:#dc2626">' + s.beda + ' beda</span>' : '') + '</span></div><div class="bar" style="margin-top:6px"><div style="width:' + pc(s.tp, s.n) + '%"></div></div></div>'; }).join('') + '</div>' +
     '<div class="sec">Daftar lokasi' + (LK.lor ? ' · lorong ' + esc(LK.lor) : '') + '</div>' +
     '<div class="chips" style="margin-bottom:8px">' + [['belum', 'Belum ditempel'], ['beda', 'Beda / tak dikenal'], ['sudah', 'Sudah'], ['semua', 'Semua']].map(function(c){ return '<button class="chip' + (LK.f === c[0] ? ' on' : '') + '" onclick="LK.f=\'' + c[0] + '\';lkRender()">' + c[1] + '</button>'; }).join('') + '</div>' +
-    '<div class="search" style="margin-bottom:10px">' + svg('search') + '<input id="lkQ" placeholder="Cari kode rak, mis. D-3-T5" value="' + esc(LK.q) + '" autocomplete="off"></div>' +
+    '<div class="search" style="margin-bottom:10px">' + svg('search') + '<input id="lkQ" placeholder="Cari rak / SKU / GTIN / nama barang" value="' + esc(LK.q) + '" autocomplete="off"></div>' +
     '<div class="small muted" style="margin-bottom:6px">' + fmt(tot) + ' lokasi' + (tot > 300 ? ' (tampil 300 pertama)' : '') + '</div>' +
     (list.length ? list.map(function(r){ var sk = I.byR[r.kode] || [], o = sk.length ? I.S[up(sk[0])] : null;
       var st = r.cek === 'SESUAI' ? 's-Match' : r.cek === 'BEDA' || r.cek === 'TIDAK_DIKENAL' ? 's-Short' : r.tempel ? 's-Over' : '';
@@ -1077,6 +1079,24 @@ function lkRender(){
     (LK.d.hari && LK.d.hari.length ? '<div class="sec">Cek hari ini (' + LK.d.hari.length + ')</div><div class="card" style="padding:8px 12px">' + LK.d.hari.slice(0, 30).map(function(h){ return '<div class="small" style="padding:5px 0;border-bottom:1px solid var(--line)">' + esc(h[0]) + ' · <b>' + esc(h[1]) + '</b> · ' + esc(h[2]) + (h[3] ? ' · ' + esc(h[3]) : '') + ' · ' + esc(h[4]) + '</div>'; }).join('') + '</div>' : '');
   $('lkQ').oninput = function(){ LK.q = this.value; clearTimeout(LK.t); LK.t = setTimeout(function(){ lkRender(); var q = $('lkQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 400); };
 }
+/* cari barang → lokasi mapping-nya (SKU / GTIN / nama) */
+function lkCariBrg(q){
+  var I = LK.idx, c = up(q).trim(); if (c.length < 3) return [];
+  var ex = lkSkuBy(c); if (ex) return [ex].concat((I.G[c] || []).filter(function(o){ return o !== ex; }));
+  var w = c.split(/\s+/).filter(Boolean), out = [];
+  Object.keys(I.S).forEach(function(k){ var o = I.S[k], t = up(o.sku + ' ' + (o.gtin || '') + ' ' + (o.nama || '') + ' ' + (o.brand || ''));
+    if (w.every(function(x){ return t.indexOf(x) >= 0; })) out.push(o); });
+  return out.sort(function(a, b){ return (I.byS[up(b.sku)] ? 1 : 0) - (I.byS[up(a.sku)] ? 1 : 0); }).slice(0, 30);
+}
+function lkCariHtml(){
+  var I = LK.idx; LK.qRak = null; if (!LK.q || up(LK.q).trim().length < 3 || I.R[up(LK.q).trim()]) return '';
+  var L = lkCariBrg(LK.q); if (!L.length) return '<div class="sec">Barang</div><div class="card empty small">Tidak ada SKU "' + esc(LK.q) + '" di master ' + esc(LK.d.klien) + '. Coba klien lain di atas.</div>';
+  LK.qRak = {}; L.forEach(function(o){ (I.byS[up(o.sku)] || []).forEach(function(k){ LK.qRak[k] = 1; }); });
+  return '<div class="sec" id="lkCari">Barang cocok (' + L.length + ')</div>' + L.map(function(o){ var rk = I.byS[up(o.sku)] || [];
+    return '<div class="it">' + thumb(o.img) + '<div class="info"><div class="sk">' + esc(o.sku) + '</div><div class="jd">' + esc(o.nama || '') + (o.gtin ? ' · ' + esc(o.gtin) : '') + '</div>' +
+      '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + (rk.length ? rk.map(function(k){ return '<button class="chip on" onclick="event.stopPropagation();lkBuka(\'' + esc(k) + '\')">📍 ' + esc(k) + '</button>'; }).join('') : '<span class="tag" style="background:#fef3c7;color:#92400e">belum ada lokasi di mapping</span>') + '</div></div></div>'; }).join('');
+}
+function lkScanCari(){ openCam(function(c){ setTimeout(function(){ var k = up(c).trim(); if (LK.idx.R[k]) { lkBuka(k); return; } LK.q = c; LK.f = 'semua'; lkRender(); var e = $('lkCari'); if (e) e.scrollIntoView({ block: 'start' }); }, 50); }); }
 function lkKlien(k){ if (k === LK.klien) return; LK.klien = k; LK.d = null; LK.idx = null; LK.lor = ''; ls('wk_lok_klien', k); pgLok(); }
 function lkScanRak(){ openCam(function(c){ lkBuka(c); }); }
 function lkSkuBy(code, prefer){
