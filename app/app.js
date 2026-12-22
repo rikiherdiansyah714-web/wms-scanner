@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.7.2';
+var APP_VER = '1.7.3';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1064,7 +1064,9 @@ function lkRender(){
       '<div class="bar"><div style="width:' + pc(all.tp, all.n) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
       '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + svg('scan') + '<span>Scan QR label lokasi</span></button>' +
-      '<button class="btn" style="width:100%;justify-content:center;height:46px;margin-top:8px" onclick="lkScanCari()">' + svg('scan') + '<span>Cari barang: scan barcode → lokasinya</span></button></div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;justify-content:center;height:46px" onclick="lkScanCari()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
+      '<label class="btn" style="flex:1;justify-content:center;height:46px;cursor:pointer">📸 <span>Cari pakai foto</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="lkFoto(this)"></label></div></div>' +
+    '<div id="lkFotoBox">' + (LK.fotoH || '') + '</div>' +
     cariH +
     '<div class="sec">Per lorong</div><div class="card" style="padding:8px 12px">' + I.lor.map(function(l){ var s = lkStat(l);
       return '<div onclick="LK.lor=LK.lor===\'' + l + '\'?\'\':\'' + l + '\';lkRender()" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer' + (LK.lor === l ? ';color:var(--pri)' : '') + '"><div style="display:flex;justify-content:space-between;font-size:13.5px"><b>Lorong ' + esc(l) + (LK.lor === l ? ' ✓' : '') + '</b><span>' + fmt(s.tp) + '/' + fmt(s.n) + ' · ' + pc(s.tp, s.n) + '%' + (s.beda ? ' · <span style="color:#dc2626">' + s.beda + ' beda</span>' : '') + '</span></div><div class="bar" style="margin-top:6px"><div style="width:' + pc(s.tp, s.n) + '%"></div></div></div>'; }).join('') + '</div>' +
@@ -1097,6 +1099,36 @@ function lkCariHtml(){
       '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + (rk.length ? rk.map(function(k){ return '<button class="chip on" onclick="event.stopPropagation();lkBuka(\'' + esc(k) + '\')">📍 ' + esc(k) + '</button>'; }).join('') : '<span class="tag" style="background:#fef3c7;color:#92400e">belum ada lokasi di mapping</span>') + '</div></div></div>'; }).join('');
 }
 function lkScanCari(){ openCam(function(c){ setTimeout(function(){ var k = up(c).trim(); if (LK.idx.R[k]) { lkBuka(k); return; } LK.q = c; LK.f = 'semua'; lkRender(); var e = $('lkCari'); if (e) e.scrollIntoView({ block: 'start' }); }, 50); }); }
+/* cari SKU dari foto barang (AI di server – Edge Function lok-foto) */
+function lkFoto(inp){
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  var box = $('lkFotoBox'), url = URL.createObjectURL(f), im = new Image();
+  box.innerHTML = '<div class="card">' + loading('AI membaca foto & mencari SKU di ' + esc(LK.d.klien) + '… (±10–20 detik)') + '</div>'; box.scrollIntoView({ block: 'start' });
+  im.onload = function(){
+    var k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    var foto = c.toDataURL('image/jpeg', 0.8);
+    var h = { 'Content-Type': 'application/json', apikey: SUPA_ANON }; if (/^eyJ/.test(SUPA_ANON)) h.Authorization = 'Bearer ' + SUPA_ANON;
+    fetch(SUPA_URL + '/functions/v1/lok-foto', { method: 'POST', headers: h, body: JSON.stringify({ token: S.token, klien: LK.d.klien, foto: foto }) })
+      .then(function(r){ return r.json(); }).then(function(r){
+        if (r.error) throw new Error(r.error);
+        var I = LK.idx, o = r.sku ? (I.S[up(r.sku)] || { sku: r.sku }) : null, b = r.baca || {};
+        var rakH = function(raks){ return raks && raks.length ? raks.map(function(k){ return '<button class="chip on" onclick="lkBuka(\'' + esc(k) + '\')">📍 ' + esc(k) + '</button>'; }).join(' ') : '<span class="tag" style="background:#fef3c7;color:#92400e">belum ada lokasi di mapping</span>'; };
+        var x = '<div class="card" style="border:2px solid ' + (o && r.yakin >= 70 ? '#22c55e' : '#f59e0b') + '"><div style="display:flex;gap:10px;align-items:center"><img src="' + foto + '" style="width:72px;height:72px;object-fit:cover;border-radius:10px">' + (o ? thumb(o.img) : '') + '</div>' +
+          (o ? '<div class="small muted" style="margin-top:8px">SKU paling cocok · keyakinan AI ' + r.yakin + '%</div><div style="font-weight:800;font-size:16px">' + esc(o.sku) + '</div><div class="small">' + esc(o.nama || '') + (o.gtin ? ' · ' + esc(o.gtin) : '') + '</div>' +
+            '<div class="small" style="margin:8px 0 4px"><b>Seharusnya di:</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + rakH(r.rak) + '</div>' + (r.yakin < 70 ? '<div class="small" style="margin-top:6px;color:#b45309">⚠ Keyakinan rendah – cocokkan dengan mata.</div>' : '')
+            : '<div style="font-weight:800;margin-top:8px">SKU belum ketemu</div>') +
+          '<div class="small muted" style="margin-top:8px">Terbaca: ' + esc([b.merek, b.nama, b.varian, b.ukuran].filter(Boolean).join(' · ') || '-') + (b.barcode ? ' · barcode ' + esc(b.barcode) : '') + (r.alasan ? ' — ' + esc(r.alasan) : '') + '</div></div>';
+        var lain = (r.kandidat || []).filter(function(k){ return k.sku !== r.sku; });
+        if (lain.length) x += '<div class="sec">Kandidat lain</div>' + lain.map(function(k){ var s0 = I.S[up(k.sku)] || k; return '<div class="it">' + thumb(s0.img) + '<div class="info"><div class="sk">' + esc(k.sku) + '</div><div class="jd">' + esc(k.nama || '') + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + rakH(k.rak) + '</div></div></div>'; }).join('');
+        if (!o && !lain.length) x += '<div class="note warn small">Coba klien lain di chip paling atas, atau foto ulang dengan tulisan kemasan yang jelas.</div>';
+        LK.fotoH = x + '<button class="btn" style="width:100%;justify-content:center;margin:8px 0 4px" onclick="LK.fotoH=\'\';$(\'lkFotoBox\').innerHTML=\'\'">Tutup hasil foto</button>';
+        box = $('lkFotoBox') || box; box.innerHTML = LK.fotoH;
+      }).catch(function(e){ box.innerHTML = '<div class="note warn">' + esc(/fetch/i.test(e.message) ? 'Tidak ada koneksi / server AI belum siap.' : e.message) + '</div>'; });
+  };
+  im.onerror = function(){ box.innerHTML = '<div class="note warn">Foto tidak bisa dibaca.</div>'; };
+  im.src = url;
+}
 function lkKlien(k){ if (k === LK.klien) return; LK.klien = k; LK.d = null; LK.idx = null; LK.lor = ''; ls('wk_lok_klien', k); pgLok(); }
 function lkScanRak(){ openCam(function(c){ lkBuka(c); }); }
 function lkSkuBy(code, prefer){
