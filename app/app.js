@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.7.3';
+var APP_VER = '1.7.4';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1064,8 +1064,8 @@ function lkRender(){
       '<div class="bar"><div style="width:' + pc(all.tp, all.n) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
       '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + svg('scan') + '<span>Scan QR label lokasi</span></button>' +
-      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1;justify-content:center;height:46px" onclick="lkScanCari()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
-      '<label class="btn" style="flex:1;justify-content:center;height:46px;cursor:pointer">📸 <span>Cari pakai foto</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="lkFoto(this)"></label></div></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px" onclick="lkScanCari()">' + svg('scan') + '<span>Scan barcode</span></button>' +
+      '<label class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px;cursor:pointer">📸 <span>Cari pakai foto</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="lkFoto(this)"></label></div></div>' +
     '<div id="lkFotoBox">' + (LK.fotoH || '') + '</div>' +
     cariH +
     '<div class="sec">Per lorong</div><div class="card" style="padding:8px 12px">' + I.lor.map(function(l){ var s = lkStat(l);
