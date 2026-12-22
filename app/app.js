@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.7.0';
+var APP_VER = '1.7.1';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1025,7 +1025,7 @@ window.addEventListener('online', function(){ syncCek(true); });
 /* =====================================================================
    LABEL LOKASI – tempel & validasi label rak (mapping lokasi)
    ===================================================================== */
-var LK = { d: null, lor: '', f: 'belum', q: '', idx: null };
+var LK = { d: null, lor: '', f: 'belum', q: '', idx: null, klien: ls('wk_lok_klien') || '' };
 function lkIndex(d){
   var R = {}, S2 = {}, G = {}, byR = {}, byS = {}, lor = {};
   d.rak.forEach(function(r){ R[r[0]] = { kode: r[0], lor: r[1], rak: r[2], tier: r[3], slot: r[4], tempel: !!r[5], cek: r[6], w: r[7], oleh: r[8] }; lor[r[1]] = 1; });
@@ -1036,9 +1036,9 @@ function lkIndex(d){
 }
 function pgLok(fresh){
   setTitle('Label Lokasi', 'Tempel & cek label rak · v' + APP_VER);
-  if (!LK.d) { var c = ls('wk_lok'); if (c) { LK.d = c; lkIndex(c); } }
+  if (!LK.d) { var c = ls('wk_lok'); if (c && (!LK.klien || c.klien === LK.klien)) { LK.d = c; lkIndex(c); } }
   if (LK.d) lkRender(); else $('page').innerHTML = loading('Memuat mapping lokasi…');
-  call('loc_app_data').then(function(d){ LK.d = d; lkIndex(d); try { ls('wk_lok', d); } catch (e) {} if (S.tab === 'lok') lkRender(); })
+  call('loc_app_data', { p_klien: LK.klien || null }).then(function(d){ LK.d = d; LK.klien = d.klien; ls('wk_lok_klien', d.klien); lkIndex(d); try { ls('wk_lok', d); } catch (e) {} if (S.tab === 'lok') lkRender(); })
     .catch(function(e){ if (!LK.d) $('page').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; else toast(e.message); });
 }
 function lkStat(lor){
@@ -1057,7 +1057,9 @@ function lkRender(){
     if (LK.q && r.kode.indexOf(up(LK.q)) < 0) return false;
     return true; });
   var tot = list.length; list = list.slice(0, 300);
+  var KL = LK.d.klienList || [LK.d.klien];
   $('page').innerHTML =
+    (KL.length > 1 ? '<div class="chips" style="margin-bottom:10px">' + KL.map(function(k){ return '<button class="chip' + (k === LK.d.klien ? ' on' : '') + '" onclick="lkKlien(\'' + esc(k) + '\')">' + esc(k.replace(/ (VERTICAL )?JAKARTA$/, '')) + '</button>'; }).join('') + '</div>' : '') +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Progres tempel label</b><b style="font-size:20px">' + pc(all.tp, all.n) + '%</b></div>' +
       '<div class="bar"><div style="width:' + pc(all.tp, all.n) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
@@ -1075,6 +1077,7 @@ function lkRender(){
     (LK.d.hari && LK.d.hari.length ? '<div class="sec">Cek hari ini (' + LK.d.hari.length + ')</div><div class="card" style="padding:8px 12px">' + LK.d.hari.slice(0, 30).map(function(h){ return '<div class="small" style="padding:5px 0;border-bottom:1px solid var(--line)">' + esc(h[0]) + ' · <b>' + esc(h[1]) + '</b> · ' + esc(h[2]) + (h[3] ? ' · ' + esc(h[3]) : '') + ' · ' + esc(h[4]) + '</div>'; }).join('') + '</div>' : '');
   $('lkQ').oninput = function(){ LK.q = this.value; clearTimeout(LK.t); LK.t = setTimeout(function(){ lkRender(); var q = $('lkQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }, 400); };
 }
+function lkKlien(k){ if (k === LK.klien) return; LK.klien = k; LK.d = null; LK.idx = null; LK.lor = ''; ls('wk_lok_klien', k); pgLok(); }
 function lkScanRak(){ openCam(function(c){ lkBuka(c); }); }
 function lkSkuBy(code, prefer){
   var I = LK.idx, c = up(code); if (!c) return null;

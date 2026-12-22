@@ -1,8 +1,8 @@
 /* Service worker WMS KAPUK (APK) – VERTICAL WMS KAPUK.
    Tampilan aplikasi disimpan di HP supaya cepat dibuka & tetap jalan saat offline.
    Data (Supabase) TIDAK pernah disimpan di sini; hasil hitung offline diantre oleh aplikasi sendiri. */
-var V = 'wmskapuk-v11';
-var SHELL = ['./', './index.html', './app.js?v=1.7.0', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var V = 'wmskapuk-v12';
+var SHELL = ['./', './index.html', './app.js?v=1.7.1', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
 
 self.addEventListener('install', function (e) {
