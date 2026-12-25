@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.7.4';
+var APP_VER = '1.8.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -135,8 +135,8 @@ $('bTheme').onclick = function(){ var t = document.documentElement.getAttribute(
 $('bQ').onclick = function(){ if (S.queue.length) { toast('Mengirim ' + S.queue.length + ' input…'); flush(); } else go(S.tab, true); };
 
 /* ---------- navigasi ---------- */
-var TABS = [['home', 'Beranda', 'home'], ['count', 'Counting', 'count'], ['inb', 'Inbound', 'inb'], ['sw', 'Sweeping', 'sw'], ['lok', 'Label', 'lok'], ['chat', 'Chat', 'chat'], ['akun', 'Akun', 'akun']];
-function tabOk(t){ var m = S.me || {}; return t === 'home' || t === 'akun' || t === 'chat' || (t === 'count' && m.count) || (t === 'inb' && m.inb) || (t === 'sw' && m.sw) || (t === 'lok' && m.lok); }
+var TABS = [['home', 'Beranda', 'home'], ['count', 'Counting', 'count'], ['inb', 'Inbound', 'inb'], ['sw', 'Sweeping', 'sw'], ['lok', 'Label', 'lok'], ['ob', 'Instan', 'out'], ['chat', 'Chat', 'chat'], ['akun', 'Akun', 'akun']];
+function tabOk(t){ var m = S.me || {}; return t === 'home' || t === 'akun' || t === 'chat' || (t === 'count' && m.count) || (t === 'inb' && m.inb) || (t === 'sw' && m.sw) || (t === 'lok' && m.lok) || (t === 'ob' && m.ob !== false); }
 function renderTabs(){
   $('tabs').innerHTML = TABS.filter(function(t){ return tabOk(t[0]); }).map(function(t){ return '<button data-t="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" style="position:relative">' + svg(t[2]) + t[1] + (t[0] === 'chat' && CT.unread ? '<span class="chat-badge" style="top:2px;right:calc(50% - 22px)">' + (CT.tag ? '@' : CT.unread > 9 ? '9+' : CT.unread) + '</span>' : '') + '</button>'; }).join('');
 }
@@ -145,7 +145,7 @@ function setTitle(t, sub){ $('pageTitle').textContent = t; $('pageSub').textCont
 function go(t, fresh){
   if (!tabOk(t)) t = 'home';
   closeCam(); closeModal(); S.tab = t; ls('wk_tab', t); renderTabs(); window.scrollTo(0, 0);
-  chatStop(); ({ home: pgHome, count: pgCount, inb: pgInb, sw: pgSw, lok: pgLok, chat: pgChat, akun: pgAkun })[t](fresh);
+  chatStop(); clearInterval(OBI.t); ({ ob: pgOb, home: pgHome, count: pgCount, inb: pgInb, sw: pgSw, lok: pgLok, chat: pgChat, akun: pgAkun })[t](fresh);
 }
 function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
@@ -177,6 +177,7 @@ function homeRender(){
     cards.push(card('Validasi GRN', 'inb', 'grn', 'linear-gradient(135deg,#db2777,#9333ea)', fmt(h.grn.open) + ' <small style="font-size:14px;color:var(--ink3)">tugas</small>', fmt(h.grn.sku) + ' SKU belum dihitung', 'grn'));
   }
   if (/^(superadmin|supervisor|inventory)$/.test(m.role)) cards.push(card('Label lokasi', 'lok', 'lok', 'linear-gradient(135deg,#0891b2,#4f46e5)', 'Tempel', 'scan QR rak + cek barang'));
+  cards.push(card('Instan', 'ob', 'out', 'linear-gradient(135deg,#ef4444,#f59e0b)', 'Cek', 'kode pickup · sudah cetak?'));
   if (m.sw) cards.push(card('Sweeping', 'sw', 'sw', 'linear-gradient(135deg,#16a34a,#0d9488)', fmt(h.sw.aktif) + ' <small style="font-size:14px;color:var(--ink3)">sesi aktif</small>', 'scan rak A–Z'));
   var gagal = h.gagal || [];
   $('page').innerHTML = '<div class="hero"><div class="hi">' + sapa + ',</div><h1>' + esc(m.nama) + '</h1><div class="r">' + esc(({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role) + ' · sinkron Sheet ' + (SY.d && SY.d.beat && SY.d.beat.tick ? agoTxt(SY.d.beat.tick.detik) : esc(h.sync || '-')) + '</div></div>' +
@@ -820,6 +821,61 @@ function chatMen(){
 /* =====================================================================
    AKUN
    ===================================================================== */
+
+/* =====================================================================
+   INSTAN – order instan Aloshop (BigSeller): cari kode pickup + status cetak label
+   ===================================================================== */
+var OBI = { d: null, f: 'belum', q: '', cari: null, t: 0 };
+function obiRow(r){ return { no: r[0], pkc: r[1] || '', kurir: String(r[2] || '').replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, ''), wh: r[3] || '', toko: r[4] || '', st: r[5] || '', ct: !!r[6], mnt: r[7], resi: r[8] || '', sku: r[9] || '' }; }
+function obiSisa(m){ if (m == null) return ''; if (m < 0) return 'lewat ' + Math.abs(m) + ' mnt'; return m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j ' + (m % 60) + ' m'; }
+function pgOb(){
+  setTitle('Instan', 'Order instan Aloshop · status cetak');
+  $('page').innerHTML = '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="oq" placeholder="Scan / ketik kode pickup, no pesanan, resi" autocomplete="off" value="' + esc(OBI.q) + '"></div><button class="scan-btn" id="oScan">' + svg('scan') + '<span>Scan</span></button></div>' +
+    '<div id="oKpi" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div><div class="chips" id="oChips" style="margin-top:10px"></div></div><div id="oList">' + loading() + '</div>';
+  $('oq').oninput = function(){ OBI.q = this.value; clearTimeout(OBI.qt); OBI.qt = setTimeout(function(){ obiCari(OBI.q); }, 350); obiRender(); };
+  $('oq').onkeydown = function(e){ if (e.key === 'Enter') obiCari(this.value, true); };
+  $('oScan').onclick = function(){ openCam(function(c){ OBI.q = c; $('oq').value = c; obiCari(c, true); }); };
+  $('oChips').onclick = function(e){ var b = e.target.closest('button'); if (b) { OBI.f = b.dataset.f; obiRender(); } };
+  if (OBI.d) obiRender();
+  obiLoad(); OBI.t = setInterval(function(){ if (!document.hidden && S.tab === 'ob') obiLoad(); }, 60000);
+}
+function obiLoad(){
+  return call('app_ob_instan', { p_q: null }).then(function(d){ d.L = (d.rows || []).map(obiRow); OBI.d = d; if (S.tab === 'ob') obiRender(); })
+    .catch(function(e){ if (S.tab === 'ob' && !OBI.d) $('oList').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+}
+function obiCari(v, suara){
+  v = String(v || '').trim(); if (v.length < 3) { OBI.cari = null; obiRender(); return; }
+  call('app_ob_instan', { p_q: v }).then(function(d){ if (String(OBI.q).trim() !== v) return; OBI.cari = (d.cari || []).map(obiRow);
+    if (suara) { var x = OBI.cari[0]; if (!x) scanFb('err', 'Tidak ditemukan'); else scanFb(x.ct ? 'ok' : 'err', x.ct ? 'Sudah cetak' : 'Belum cetak'); }
+    obiRender(); }).catch(function(e){ toast(e.message); });
+}
+function obiKartu(o, besar){
+  var c = o.ct ? 'var(--ok)' : o.mnt != null && o.mnt <= 60 ? 'var(--bad)' : 'var(--warn)';
+  return '<div class="it" style="border-left-color:' + c + ';display:block;cursor:default' + (besar ? ';border-width:2px;border-left-width:6px' : '') + '">' +
+    '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="small muted">' + esc(o.kurir) + '</div>' +
+    (o.pkc ? '<div style="font-size:' + (besar ? 30 : 22) + 'px;font-weight:800;letter-spacing:1px">' + esc(o.pkc) + '</div>' : '<div class="small muted">tanpa kode pickup</div>') + '</div>' +
+    '<span class="tag ' + (o.ct ? 't-ok' : 't-bad') + '" style="font-size:' + (besar ? 15 : 12) + 'px">' + (o.ct ? '✓ SUDAH CETAK' : '✗ BELUM CETAK') + '</span></div>' +
+    '<div class="small" style="margin-top:6px"><b>' + esc(o.no) + '</b> · ' + esc(o.st) + (!o.ct && o.mnt != null ? ' · <b style="color:' + c + '">' + (o.mnt < 0 ? '' : 'sisa ') + obiSisa(o.mnt) + '</b>' : '') + '</div>' +
+    '<div class="small muted">' + esc(o.wh) + (o.resi ? ' · resi ' + esc(o.resi) : '') + (o.sku ? ' · ' + esc(o.sku) : '') + '</div></div>';
+}
+function obiRender(){
+  if (!$('oList')) return; var d = OBI.d;
+  if (d) {
+    var k = function(l, v, c){ return '<div style="border-radius:12px;padding:8px 10px;background:color-mix(in srgb,' + c + ' 14%,var(--card));border:1px solid color-mix(in srgb,' + c + ' 40%,transparent)"><div class="small" style="color:' + c + ';font-weight:700">' + l + '</div><div style="font-size:22px;font-weight:800;color:' + c + '">' + fmt(v) + '</div></div>'; };
+    $('oKpi').innerHTML = k('Belum cetak', d.belum, 'var(--warn)') + k('≤ 1 jam / lewat', d.urgent, 'var(--bad)') + k('Sudah cetak', d.cetak, 'var(--ok)');
+    var F = [['belum', 'Belum cetak'], ['cetak', 'Sudah cetak'], ['semua', 'Semua']], nn = { belum: 0, cetak: 0, semua: d.L.length }; d.L.forEach(function(o){ nn[o.ct ? 'cetak' : 'belum']++; });
+    $('oChips').innerHTML = F.map(function(f){ return '<button class="chip' + (OBI.f === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + nn[f[0]] + '</span></button>'; }).join('') + '<span class="small muted" style="align-self:center;margin-left:auto">data ' + esc(d.waktu || '-') + '</span>';
+  }
+  var q = up(String(OBI.q).trim());
+  if (q.length >= 3) {
+    var C = OBI.cari; if (!C) { $('oList').innerHTML = loading(); return; }
+    $('oList').innerHTML = C.length ? '<div class="items">' + C.map(function(o, i){ return obiKartu(o, i === 0 && up(o.pkc) === q); }).join('') + '</div>' : '<div class="card empty"><b style="color:var(--ink)">“' + esc(OBI.q) + '” tidak ditemukan.</b><div class="small" style="margin-top:6px">Data BigSeller diperbarui tiap ±15 menit.</div></div>';
+    return;
+  }
+  if (!d) return;
+  var L = d.L.filter(function(o){ return OBI.f === 'semua' || (OBI.f === 'cetak' ? o.ct : !o.ct); });
+  $('oList').innerHTML = L.length ? '<div class="items">' + L.slice(0, 200).map(function(o){ return obiKartu(o); }).join('') + '</div>' : '<div class="card empty">Tidak ada order di filter ini.</div>';
+}
 function pgAkun(){
   setTitle('Akun', (S.me && S.me.email) || '');
   var m = S.me || {};
