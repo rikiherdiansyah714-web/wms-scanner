@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.0';
+var APP_VER = '1.9.1';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -884,11 +884,15 @@ function obiRender(){
    ===================================================================== */
 var HO = ls('wk_ho') || null;
 function hoSimpan(){ ls('wk_ho', HO); }
-function hoTxt(H, L){
-  var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }, kur = {}; L.forEach(function(x){ if (x.kurir) kur[x.kurir.replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, '')] = 1; });
-  return '*HANDOVER INSTAN – VERTICAL KAPUK*\n' + 'Tanggal: ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '\n' +
-    'Kurir: ' + (H.nama || '-') + (H.plat ? ' (' + H.plat + ')' : '') + '\n' + '3PL: ' + (Object.keys(kur).join(', ') || '-') + '\n' + 'Petugas: ' + ((S.me && S.me.nama) || '-') + '\n' +
-    '*Jumlah: ' + L.length + ' paket*\n\n' + L.map(function(x, i){ return (i + 1) + '. ' + (x.pkc ? x.pkc + ' · ' : '') + x.no + (x.ct === false ? ' ⚠ belum cetak' : ''); }).join('\n');
+function hoKur_(k){ return String(k || '').replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, ''); }
+function hoTxt(H, L, jam, petugas){
+  var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }, kur = {}; L.forEach(function(x){ if (x.kurir) kur[hoKur_(x.kurir)] = 1; });
+  jam = jam || (p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()));
+  return '*PICKUP INSTANT/SAMEDAY - ' + (Object.keys(kur).join(', ') || '-') + '*\n' +
+    'Kode: *' + L.map(function(x){ return x.pkc || '-'; }).join(', ') + '*\n' +
+    'Kurir: ' + String(H.nama || '-').toUpperCase() + '\n' + 'No HP: ' + (H.hp || '-') + '\n' + (H.plat ? 'Plat: ' + H.plat + '\n' : '') +
+    'Jumlah Paket: ' + L.length + '\n' + 'Resi: ' + L.map(function(x){ return x.no; }).join(', ') + '\n\n' +
+    jam + ' WIB\n' + 'Petugas: ' + (petugas || (S.me && S.me.nama) || '-');
 }
 function hoWA(t){ location.href = 'https://wa.me/?text=' + encodeURIComponent(t); }
 function pgHo(){
@@ -897,14 +901,15 @@ function pgHo(){
   if (!HO || !HO.sesi) {
     $('page').innerHTML = back + '<div class="card"><h3 style="margin:0 0 10px">🚚 Mulai handover</h3>' +
       '<label class="small muted">Nama kurir</label><input class="txt" id="hNama" placeholder="contoh: Budi" autocomplete="off" style="width:100%;margin:4px 0 10px">' +
-      '<label class="small muted">Plat nomor</label><input class="txt" id="hPlat" placeholder="contoh: B 1234 XYZ" autocomplete="off" style="width:100%;margin:4px 0 12px;text-transform:uppercase">' +
+      '<label class="small muted">No HP kurir</label><input class="txt" id="hHp" placeholder="contoh: 0858xxxxxxxx" inputmode="tel" autocomplete="off" style="width:100%;margin:4px 0 10px">' +
+      '<label class="small muted">Plat nomor (opsional)</label><input class="txt" id="hPlat" placeholder="contoh: B 1234 XYZ" autocomplete="off" style="width:100%;margin:4px 0 12px;text-transform:uppercase">' +
       '<button class="btn pri" id="hMulai" style="width:100%;min-height:48px;font-size:16px">Mulai scan paket</button></div>' +
       '<h3 style="margin:16px 0 8px">Riwayat HO hari ini</h3><div id="hRiw">' + loading() + '</div>';
     $('hBack').onclick = function(){ OBI.view = ''; pgOb(); };
     $('hMulai').onclick = function(){
-      var n = $('hNama').value.trim(), p = $('hPlat').value.trim().toUpperCase();
-      if (!n) { toast('Isi nama kurir'); $('hNama').focus(); return; } if (!p) { toast('Isi plat nomor'); $('hPlat').focus(); return; }
-      HO = { sesi: 'HO' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), nama: n, plat: p, L: [] }; hoSimpan(); pgHo();
+      var n = $('hNama').value.trim(), hp = $('hHp').value.replace(/[^0-9+]/g, ''), p = $('hPlat').value.trim().toUpperCase();
+      if (!n) { toast('Isi nama kurir'); $('hNama').focus(); return; } if (hp.length < 8) { toast('Isi No HP kurir'); $('hHp').focus(); return; }
+      HO = { sesi: 'HO' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), nama: n, hp: hp, plat: p, L: [] }; hoSimpan(); pgHo();
     };
     call('app_ho_riwayat', {}).then(function(R){
       if (!$('hRiw')) return;
@@ -914,12 +919,12 @@ function pgHo(){
           '<div style="text-align:right"><div style="font-size:20px;font-weight:800">' + r.n + '</div><button class="btn sm" data-s="' + esc(r.sesi) + '">Bagikan WA</button></div></div>'; }).join('') + '</div>'
         : '<div class="card empty">Belum ada handover hari ini.</div>';
       $('hRiw').onclick = function(e){ var b = e.target.closest('button[data-s]'); if (!b) return; b.disabled = true;
-        call('app_ho_sesi', { p_sesi: b.dataset.s }).then(function(X){ var L = (X || []).map(function(x){ return { no: x[0], pkc: x[1], kurir: x[3], ct: x[5] }; }); var f = X && X[0] || []; hoWA(hoTxt({ nama: f[7], plat: f[8] }, L)); })
+        call('app_ho_sesi', { p_sesi: b.dataset.s }).then(function(X){ var L = (X || []).map(function(x){ return { no: x[0], pkc: x[1], kurir: x[3], ct: x[5] }; }); var f = X && X[X.length - 1] || []; hoWA(hoTxt({ nama: f[7], plat: f[8], hp: f[9] }, L, f[6], f[10])); })
           .catch(function(er){ toast(er.message); }).then(function(){ b.disabled = false; }); };
     }).catch(function(e){ if ($('hRiw')) $('hRiw').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
     return;
   }
-  $('page').innerHTML = '<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><div class="small muted">Kurir</div><b style="font-size:18px">' + esc(HO.nama) + '</b> <span class="tag">' + esc(HO.plat) + '</span></div>' +
+  $('page').innerHTML = '<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><div class="small muted">Kurir</div><b style="font-size:18px">' + esc(HO.nama) + '</b> <span class="small muted">' + esc(HO.hp || '') + '</span>' + (HO.plat ? ' <span class="tag">' + esc(HO.plat) + '</span>' : '') + '</div>' +
     '<div style="text-align:right"><div class="small muted">Paket</div><div id="hN" style="font-size:30px;font-weight:800;color:var(--pri)">' + HO.L.length + '</div></div></div></div>' +
     '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="hQ" placeholder="Scan / ketik kode pickup atau resi" autocomplete="off" inputmode="text"></div><button class="scan-btn" id="hScan">' + svg('scan') + '<span>Scan</span></button></div></div>' +
     '<div id="hList"></div>' +
@@ -927,7 +932,7 @@ function pgHo(){
   hoRender();
   var kirim = function(v){
     v = String(v || '').trim(); if (!v) return; $('hQ').value = '';
-    call('app_ho_scan', { p_kode: v, p_sesi: HO.sesi, p_nama: HO.nama, p_plat: HO.plat }).then(function(r){
+    call('app_ho_scan', { p_kode: v, p_sesi: HO.sesi, p_nama: HO.nama, p_plat: HO.plat || '', p_hp: HO.hp || '' }).then(function(r){
       if (!r.ok) { scanFb('err', r.dobel ? 'Sudah' : 'Gagal'); toast((r.pkc || v) + ': ' + r.msg, 4000); return; }
       HO.L.unshift({ no: r.no, pkc: r.pkc, resi: r.resi, kurir: r.kurir, ct: r.cetak, ins: r.instan }); hoSimpan();
       scanFb(r.cetak ? 'ok' : 'err', r.cetak ? 'Oke' : 'Belum cetak'); if (!r.instan) toast('Catatan: ' + r.no + ' bukan kurir instan (' + r.kurir + ')', 3500);
