@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.8.0';
+var APP_VER = '1.9.0';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -826,16 +826,18 @@ function chatMen(){
    INSTAN – order instan Aloshop (BigSeller): cari kode pickup + status cetak label
    ===================================================================== */
 var OBI = { d: null, f: 'belum', q: '', cari: null, t: 0 };
-function obiRow(r){ return { no: r[0], pkc: r[1] || '', kurir: String(r[2] || '').replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, ''), wh: r[3] || '', toko: r[4] || '', st: r[5] || '', ct: !!r[6], mnt: r[7], resi: r[8] || '', sku: r[9] || '' }; }
+function obiRow(r){ return { no: r[0], pkc: r[1] || '', kurir: String(r[2] || '').replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, ''), wh: r[3] || '', toko: r[4] || '', st: r[5] || '', ct: !!r[6], mnt: r[7], resi: r[8] || '', sku: r[9] || '', ho: !!r[10] }; }
 function obiSisa(m){ if (m == null) return ''; if (m < 0) return 'lewat ' + Math.abs(m) + ' mnt'; return m < 60 ? m + ' mnt' : Math.floor(m / 60) + ' j ' + (m % 60) + ' m'; }
 function pgOb(){
+  if (OBI.view === 'ho') return pgHo();
   setTitle('Instan', 'Order instan Aloshop · status cetak');
-  $('page').innerHTML = '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="oq" placeholder="Scan / ketik kode pickup, no pesanan, resi" autocomplete="off" value="' + esc(OBI.q) + '"></div><button class="scan-btn" id="oScan">' + svg('scan') + '<span>Scan</span></button></div>' +
+  $('page').innerHTML = '<button class="btn pri" id="oHo" style="width:100%;margin-bottom:10px;min-height:48px;font-size:16px">🚚 Handover ke kurir instan</button><div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="oq" placeholder="Scan / ketik kode pickup, no pesanan, resi" autocomplete="off" value="' + esc(OBI.q) + '"></div><button class="scan-btn" id="oScan">' + svg('scan') + '<span>Scan</span></button></div>' +
     '<div id="oKpi" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div><div class="chips" id="oChips" style="margin-top:10px"></div></div><div id="oList">' + loading() + '</div>';
   $('oq').oninput = function(){ OBI.q = this.value; clearTimeout(OBI.qt); OBI.qt = setTimeout(function(){ obiCari(OBI.q); }, 350); obiRender(); };
   $('oq').onkeydown = function(e){ if (e.key === 'Enter') obiCari(this.value, true); };
   $('oScan').onclick = function(){ openCam(function(c){ OBI.q = c; $('oq').value = c; obiCari(c, true); }); };
   $('oChips').onclick = function(e){ var b = e.target.closest('button'); if (b) { OBI.f = b.dataset.f; obiRender(); } };
+  $('oHo').onclick = function(){ OBI.view = 'ho'; clearInterval(OBI.t); pgHo(); };
   if (OBI.d) obiRender();
   obiLoad(); OBI.t = setInterval(function(){ if (!document.hidden && S.tab === 'ob') obiLoad(); }, 60000);
 }
@@ -854,7 +856,7 @@ function obiKartu(o, besar){
   return '<div class="it" style="border-left-color:' + c + ';display:block;cursor:default' + (besar ? ';border-width:2px;border-left-width:6px' : '') + '">' +
     '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="small muted">' + esc(o.kurir) + '</div>' +
     (o.pkc ? '<div style="font-size:' + (besar ? 30 : 22) + 'px;font-weight:800;letter-spacing:1px">' + esc(o.pkc) + '</div>' : '<div class="small muted">tanpa kode pickup</div>') + '</div>' +
-    '<span class="tag ' + (o.ct ? 't-ok' : 't-bad') + '" style="font-size:' + (besar ? 15 : 12) + 'px">' + (o.ct ? '✓ SUDAH CETAK' : '✗ BELUM CETAK') + '</span></div>' +
+    (o.ho ? '<span class="tag t-ok" style="font-size:' + (besar ? 15 : 12) + 'px">🚚 SUDAH HO</span>' : '<span class="tag ' + (o.ct ? 't-ok' : 't-bad') + '" style="font-size:' + (besar ? 15 : 12) + 'px">' + (o.ct ? '✓ SUDAH CETAK' : '✗ BELUM CETAK') + '</span>') + '</div>' +
     '<div class="small" style="margin-top:6px"><b>' + esc(o.no) + '</b> · ' + esc(o.st) + (!o.ct && o.mnt != null ? ' · <b style="color:' + c + '">' + (o.mnt < 0 ? '' : 'sisa ') + obiSisa(o.mnt) + '</b>' : '') + '</div>' +
     '<div class="small muted">' + esc(o.wh) + (o.resi ? ' · resi ' + esc(o.resi) : '') + (o.sku ? ' · ' + esc(o.sku) : '') + '</div></div>';
 }
@@ -875,6 +877,79 @@ function obiRender(){
   if (!d) return;
   var L = d.L.filter(function(o){ return OBI.f === 'semua' || (OBI.f === 'cetak' ? o.ct : !o.ct); });
   $('oList').innerHTML = L.length ? '<div class="items">' + L.slice(0, 200).map(function(o){ return obiKartu(o); }).join('') + '</div>' : '<div class="card empty">Tidak ada order di filter ini.</div>';
+}
+
+/* =====================================================================
+   HANDOVER INSTAN – scan paket instan saat diambil kurir, lalu bagikan bukti ke WA
+   ===================================================================== */
+var HO = ls('wk_ho') || null;
+function hoSimpan(){ ls('wk_ho', HO); }
+function hoTxt(H, L){
+  var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; }, kur = {}; L.forEach(function(x){ if (x.kurir) kur[x.kurir.replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, '')] = 1; });
+  return '*HANDOVER INSTAN – VERTICAL KAPUK*\n' + 'Tanggal: ' + p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + '\n' +
+    'Kurir: ' + (H.nama || '-') + (H.plat ? ' (' + H.plat + ')' : '') + '\n' + '3PL: ' + (Object.keys(kur).join(', ') || '-') + '\n' + 'Petugas: ' + ((S.me && S.me.nama) || '-') + '\n' +
+    '*Jumlah: ' + L.length + ' paket*\n\n' + L.map(function(x, i){ return (i + 1) + '. ' + (x.pkc ? x.pkc + ' · ' : '') + x.no + (x.ct === false ? ' ⚠ belum cetak' : ''); }).join('\n');
+}
+function hoWA(t){ location.href = 'https://wa.me/?text=' + encodeURIComponent(t); }
+function pgHo(){
+  setTitle('Handover Instan', 'Serah terima paket ke kurir instan');
+  var back = '<button class="btn" id="hBack" style="margin-bottom:10px">← Kembali ke Instan</button>';
+  if (!HO || !HO.sesi) {
+    $('page').innerHTML = back + '<div class="card"><h3 style="margin:0 0 10px">🚚 Mulai handover</h3>' +
+      '<label class="small muted">Nama kurir</label><input class="txt" id="hNama" placeholder="contoh: Budi" autocomplete="off" style="width:100%;margin:4px 0 10px">' +
+      '<label class="small muted">Plat nomor</label><input class="txt" id="hPlat" placeholder="contoh: B 1234 XYZ" autocomplete="off" style="width:100%;margin:4px 0 12px;text-transform:uppercase">' +
+      '<button class="btn pri" id="hMulai" style="width:100%;min-height:48px;font-size:16px">Mulai scan paket</button></div>' +
+      '<h3 style="margin:16px 0 8px">Riwayat HO hari ini</h3><div id="hRiw">' + loading() + '</div>';
+    $('hBack').onclick = function(){ OBI.view = ''; pgOb(); };
+    $('hMulai').onclick = function(){
+      var n = $('hNama').value.trim(), p = $('hPlat').value.trim().toUpperCase();
+      if (!n) { toast('Isi nama kurir'); $('hNama').focus(); return; } if (!p) { toast('Isi plat nomor'); $('hPlat').focus(); return; }
+      HO = { sesi: 'HO' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase(), nama: n, plat: p, L: [] }; hoSimpan(); pgHo();
+    };
+    call('app_ho_riwayat', {}).then(function(R){
+      if (!$('hRiw')) return;
+      $('hRiw').innerHTML = R && R.length ? '<div class="items">' + R.map(function(r){
+        return '<div class="it" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:default"><div><b>' + esc(r.nama || '-') + '</b> <span class="small muted">' + esc(r.plat || '') + '</span>' +
+          '<div class="small muted">' + esc(r.mulai) + (r.akhir !== r.mulai ? '–' + esc(r.akhir) : '') + ' · ' + esc(String(r.kurir || '').replace(/(Shopee|TikTok|Lazada)-(ID-)?/gi, '')) + ' · oleh ' + esc(r.oleh || '-') + '</div></div>' +
+          '<div style="text-align:right"><div style="font-size:20px;font-weight:800">' + r.n + '</div><button class="btn sm" data-s="' + esc(r.sesi) + '">Bagikan WA</button></div></div>'; }).join('') + '</div>'
+        : '<div class="card empty">Belum ada handover hari ini.</div>';
+      $('hRiw').onclick = function(e){ var b = e.target.closest('button[data-s]'); if (!b) return; b.disabled = true;
+        call('app_ho_sesi', { p_sesi: b.dataset.s }).then(function(X){ var L = (X || []).map(function(x){ return { no: x[0], pkc: x[1], kurir: x[3], ct: x[5] }; }); var f = X && X[0] || []; hoWA(hoTxt({ nama: f[7], plat: f[8] }, L)); })
+          .catch(function(er){ toast(er.message); }).then(function(){ b.disabled = false; }); };
+    }).catch(function(e){ if ($('hRiw')) $('hRiw').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+    return;
+  }
+  $('page').innerHTML = '<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><div><div class="small muted">Kurir</div><b style="font-size:18px">' + esc(HO.nama) + '</b> <span class="tag">' + esc(HO.plat) + '</span></div>' +
+    '<div style="text-align:right"><div class="small muted">Paket</div><div id="hN" style="font-size:30px;font-weight:800;color:var(--pri)">' + HO.L.length + '</div></div></div></div>' +
+    '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="hQ" placeholder="Scan / ketik kode pickup atau resi" autocomplete="off" inputmode="text"></div><button class="scan-btn" id="hScan">' + svg('scan') + '<span>Scan</span></button></div></div>' +
+    '<div id="hList"></div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button class="btn" id="hBatal">' + (HO.L.length ? 'Tutup tanpa WA' : 'Batal') + '</button><button class="btn pri" id="hSelesai"' + (HO.L.length ? '' : ' disabled') + '>✓ Selesai & bagikan WA</button></div>';
+  hoRender();
+  var kirim = function(v){
+    v = String(v || '').trim(); if (!v) return; $('hQ').value = '';
+    call('app_ho_scan', { p_kode: v, p_sesi: HO.sesi, p_nama: HO.nama, p_plat: HO.plat }).then(function(r){
+      if (!r.ok) { scanFb('err', r.dobel ? 'Sudah' : 'Gagal'); toast((r.pkc || v) + ': ' + r.msg, 4000); return; }
+      HO.L.unshift({ no: r.no, pkc: r.pkc, resi: r.resi, kurir: r.kurir, ct: r.cetak, ins: r.instan }); hoSimpan();
+      scanFb(r.cetak ? 'ok' : 'err', r.cetak ? 'Oke' : 'Belum cetak'); if (!r.instan) toast('Catatan: ' + r.no + ' bukan kurir instan (' + r.kurir + ')', 3500);
+      hoRender();
+    }).catch(function(e){ scanFb('err', 'Gagal'); toast(e.message); });
+  };
+  $('hQ').onkeydown = function(e){ if (e.key === 'Enter') kirim(this.value); };
+  $('hScan').onclick = function(){ openCam(function(c){ kirim(c); }, true); };
+  $('hBatal').onclick = function(){ HO = null; hoSimpan(); pgHo(); };
+  $('hSelesai').onclick = function(){ var t = hoTxt(HO, HO.L.slice().reverse()); HO = null; hoSimpan(); pgHo(); hoWA(t); };
+  $('hList').onclick = function(e){ var b = e.target.closest('button[data-no]'); if (!b) return; var no = b.dataset.no;
+    call('app_ho_hapus', { p_sesi: HO.sesi, p_no: no }).then(function(){ HO.L = HO.L.filter(function(x){ return x.no !== no; }); hoSimpan(); hoRender(); }).catch(function(er){ toast(er.message); }); };
+  setTimeout(function(){ if ($('hQ')) $('hQ').focus(); }, 200);
+}
+function hoRender(){
+  if (!$('hList') || !HO) return; $('hN').textContent = HO.L.length;
+  var bs = $('hSelesai'), bb = $('hBatal'); if (bs) bs.disabled = !HO.L.length; if (bb) bb.textContent = HO.L.length ? 'Tutup tanpa WA' : 'Batal';
+  $('hList').innerHTML = HO.L.length ? '<div class="items">' + HO.L.map(function(x){
+    return '<div class="it" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:default;border-left-color:' + (x.ct ? 'var(--ok)' : 'var(--bad)') + '"><div>' +
+      (x.pkc ? '<b style="font-size:18px;letter-spacing:1px">' + esc(x.pkc) + '</b> · ' : '') + '<span class="small">' + esc(x.no) + '</span><div class="small muted">' + esc(String(x.kurir || '').replace(/^(Shopee|TikTok|Lazada|Blibli|Tokopedia)-(ID-)?/i, '')) +
+      (x.ct ? '' : ' · <b style="color:var(--bad)">belum cetak</b>') + '</div></div><button class="btn sm" data-no="' + esc(x.no) + '" title="Hapus">✕</button></div>'; }).join('') + '</div>'
+    : '<div class="card empty">Scan kode pickup / resi paket yang diambil kurir.</div>';
 }
 function pgAkun(){
   setTitle('Akun', (S.me && S.me.email) || '');
