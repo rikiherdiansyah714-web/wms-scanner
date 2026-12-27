@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.2';
+var APP_VER = '1.9.3';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1144,9 +1144,9 @@ setInterval(function(){ syncCek(false); }, 10000);
 function cekVersi(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
     if (!j || !j.v || j.v === APP_VER) return;
-    if (ls('wk_upd') === j.v) return;                       // sudah dicoba sekali untuk versi ini
+    var u0 = String(ls('wk_upd') || '').split('|'); if (u0[0] === j.v && Date.now() - (Number(u0[1]) || 0) < 15 * 60000) return;   // coba lagi tiap 15 menit kalau masih versi lama
     if (S.queue.length || ($('modalRoot').innerHTML) || CM.st || CM.lib || (S.swb && swBufN && swBufN())) return;  // jangan ganggu saat kerja
-    ls('wk_upd', j.v); toast('Memperbarui aplikasi ke versi ' + j.v + '…', 2500);
+    ls('wk_upd', j.v + '|' + Date.now()); toast('Memperbarui aplikasi ke versi ' + j.v + '…', 2500);
     var go2 = function(){ location.replace('./?v=' + encodeURIComponent(j.v)); };
     (window.caches ? caches.keys().then(function(k){ return Promise.all(k.map(function(x){ return caches.delete(x); })); }) : Promise.resolve())
       .then(function(){ return navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(function(g){ if (g) return g.update(); }) : null; })
@@ -1290,8 +1290,9 @@ function lkBuka(kode){
     '<div id="lkOut"></div>' +
     '<button class="btn pri" style="width:100%;justify-content:center;height:50px;margin-top:6px" onclick="lkScanBrg()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
     '<div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="lkBrg" placeholder="atau ketik GTIN" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')lkBrgGo(this.value)"><button class="btn" onclick="lkBrgGo($(\'lkBrg\').value)">Cek</button></div>' +
-    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sk.length && sk.some(function(s){ var o = I.S[up(s)]; return !o || !o.gtin; }) ? '<button class="btn" style="flex:1" onclick="lkSimpan(\'SESUAI\',\'GAMBAR\',\'' + esc(sk[0]) + '\',\'Barang tanpa GTIN – dicocokkan dengan gambar\')">✓ Sama dgn gambar (tanpa barcode)</button>' : '') +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sk.length ? '<button class="btn" style="flex:1;background:#16a34a;border-color:#16a34a;color:#fff;font-weight:800" onclick="lkSimpan(\'SESUAI\',\'MANUAL\',\'' + esc(sk[0]) + '\',\'Dicek fisik – sesuai\')">✓ Sesuai</button>' : '') +
       '<button class="btn" style="flex:1" onclick="lkSimpan(\'KOSONG\',\'MANUAL\',\'\',\'Rak kosong\')">Rak kosong</button></div>' +
+    '<div class="small muted" style="margin-top:6px">Barang di rak sama dengan gambar → <b>✓ Sesuai</b>. Barang beda → scan barcodenya, kembalikan ke rak mapping-nya.</div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>');
 }
 function lkZoom(src){ var w = document.createElement('div'); w.className = 'modal-bg'; w.style.zIndex = 200; w.innerHTML = '<img src="' + esc(src) + '" referrerpolicy="no-referrer" style="max-width:94vw;max-height:80vh;border-radius:14px;margin:auto">'; w.onclick = function(){ w.remove(); }; document.body.appendChild(w); }
@@ -1303,7 +1304,9 @@ function lkBrgGo(code){
   if (o) {
     snd('err'); var lain = I.byS[up(o.sku)] || [];
     $('lkOut').innerHTML = '<div class="note warn" style="margin:8px 0"><b>✕ Barang BEDA</b><div style="display:flex;gap:10px;align-items:center;margin-top:8px">' + thumb(o.img) + '<div style="min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small">' + esc(o.nama || '') + '</div><div class="small">Lokasi mapping-nya: <b>' + (lain.length ? lain.map(esc).join(', ') : 'belum ada') + '</b></div></div></div>' +
-      '<button class="btn pri" style="width:100%;justify-content:center;margin-top:10px" onclick="lkSimpan(\'BEDA\',\'SCAN\',\'' + esc(o.sku) + '\',\'\')">Catat beda</button><div class="small" style="margin-top:6px">Pindahkan barang ini ke lokasi mapping-nya. Supervisor bisa mengganti mapping di web.</div></div>';
+      '<div class="small" style="margin-top:8px"><b>Kembalikan barang ini ke lokasi mapping-nya</b>, lalu pastikan barang yang benar ada di rak ini.</div>' +
+      '<button class="btn" style="width:100%;justify-content:center;margin-top:8px;background:#16a34a;border-color:#16a34a;color:#fff;font-weight:800" onclick="lkSimpan(\'SESUAI\',\'MANUAL\',\'' + esc(sk[0] || '') + '\',\'Barang beda (' + esc(o.sku) + ') sudah dikembalikan ke rak mapping-nya\')">✓ Sudah dibenarkan – Sesuai</button>' +
+      '<button class="btn" style="width:100%;justify-content:center;margin-top:8px" onclick="lkSimpan(\'BEDA\',\'SCAN\',\'' + esc(o.sku) + '\',\'\')">Catat beda (belum dibenarkan)</button></div>';
     return;
   }
   snd('err');
