@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.4';
+var APP_VER = '1.9.5';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1186,8 +1186,13 @@ function lkStat(lor){
 function lkRender(){
   if (S.tab !== 'lok') return;
   var I = LK.idx, all = lkStat(''), pc = function(a, b){ return b ? Math.round(a / b * 100) : 0; }, cariH = lkCariHtml();
+  // terlewat = slot berisi SKU yang belum dicek, padahal slot lain di rak yang sama sudah dicek
+  var G = {}, nBlm = 0, nLw = 0; Object.keys(I.R).forEach(function(k){ var r = I.R[k]; if (r.cek) G[r.lor + '-' + r.rak] = 1; });
+  Object.keys(I.R).forEach(function(k){ var r = I.R[k]; r.isi = (I.byR[k] || []).length > 0; r.blm = r.isi && !r.cek; r.lewat = r.blm && !!G[r.lor + '-' + r.rak]; if (!LK.lor || r.lor === LK.lor) { if (r.blm) nBlm++; if (r.lewat) nLw++; } });
   var list = Object.keys(I.R).map(function(k){ return I.R[k]; }).filter(function(r){
     if (LK.lor && r.lor !== LK.lor) return false;
+    if (LK.f === 'blmcek' && !r.blm) return false;
+    if (LK.f === 'lewat' && !r.lewat) return false;
     if (LK.f === 'belum' && r.tempel) return false;
     if (LK.f === 'sudah' && !r.tempel) return false;
     if (LK.f === 'beda' && r.cek !== 'BEDA' && r.cek !== 'TIDAK_DIKENAL') return false;
@@ -1208,7 +1213,8 @@ function lkRender(){
     '<div class="sec">Per lorong</div><div class="card" style="padding:8px 12px">' + I.lor.map(function(l){ var s = lkStat(l);
       return '<div onclick="LK.lor=LK.lor===\'' + l + '\'?\'\':\'' + l + '\';lkRender()" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer' + (LK.lor === l ? ';color:var(--pri)' : '') + '"><div style="display:flex;justify-content:space-between;font-size:13.5px"><b>Lorong ' + esc(l) + (LK.lor === l ? ' ✓' : '') + '</b><span>' + fmt(s.tp) + '/' + fmt(s.n) + ' · ' + pc(s.tp, s.n) + '%' + (s.beda ? ' · <span style="color:#dc2626">' + s.beda + ' beda</span>' : '') + '</span></div><div class="bar" style="margin-top:6px"><div style="width:' + pc(s.tp, s.n) + '%"></div></div></div>'; }).join('') + '</div>' +
     '<div class="sec">Daftar lokasi' + (LK.lor ? ' · lorong ' + esc(LK.lor) : '') + '</div>' +
-    '<div class="chips" style="margin-bottom:8px">' + [['belum', 'Belum ditempel'], ['beda', 'Beda / tak dikenal'], ['sudah', 'Sudah'], ['semua', 'Semua']].map(function(c){ return '<button class="chip' + (LK.f === c[0] ? ' on' : '') + '" onclick="LK.f=\'' + c[0] + '\';lkRender()">' + c[1] + '</button>'; }).join('') + '</div>' +
+    '<div class="chips" style="margin-bottom:8px">' + [['lewat', '⚠ Terlewat (' + nLw + ')'], ['blmcek', 'Belum divalidasi (' + nBlm + ')'], ['belum', 'Belum ditempel'], ['beda', 'Beda / tak dikenal'], ['sudah', 'Sudah'], ['semua', 'Semua']].map(function(c){ return '<button class="chip' + (LK.f === c[0] ? ' on' : '') + '" onclick="LK.f=\'' + c[0] + '\';lkRender()">' + c[1] + '</button>'; }).join('') + '</div>' +
+    (LK.f === 'lewat' ? '<div class="note warn small" style="margin-bottom:8px">Slot yang <b>terlewat</b>: rak-nya sudah mulai divalidasi, tapi slot ini belum di-scan. Buka satu per satu lalu cek.</div>' : '') +
     '<div class="search" style="margin-bottom:10px">' + svg('search') + '<input id="lkQ" placeholder="Cari rak / SKU / GTIN / nama barang" value="' + esc(LK.q) + '" autocomplete="off"></div>' +
     '<div class="small muted" style="margin-bottom:6px">' + fmt(tot) + ' lokasi' + (tot > 300 ? ' (tampil 300 pertama)' : '') + '</div>' +
     (list.length ? list.map(function(r){ var sk = I.byR[r.kode] || [], o = sk.length ? I.S[up(sk[0])] : null;
