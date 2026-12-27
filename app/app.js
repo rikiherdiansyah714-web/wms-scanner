@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.3';
+var APP_VER = '1.9.4';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1166,8 +1166,9 @@ function lkIndex(d){
   var R = {}, S2 = {}, G = {}, byR = {}, byS = {}, lor = {};
   d.rak.forEach(function(r){ R[r[0]] = { kode: r[0], lor: r[1], rak: r[2], tier: r[3], slot: r[4], tempel: !!r[5], cek: r[6], w: r[7], oleh: r[8], lama: !!r[9] }; lor[r[1]] = 1; });
   d.sku.forEach(function(s){ var o = { sku: s[0], gtin: s[1], nama: s[2], brand: s[3], stok: s[4], img: s[5], lok: s[6] }; S2[up(s[0])] = o; if (s[1]) (G[up(s[1])] = G[up(s[1])] || []).push(o); });
-  d.map.forEach(function(m){ (byR[m[1]] = byR[m[1]] || []).push(m[0]); (byS[up(m[0])] = byS[up(m[0])] || []).push(m[1]); });
-  LK.idx = { R: R, S: S2, G: G, byR: byR, byS: byS, lor: Object.keys(lor).sort() };
+  var asal = {};
+  d.map.forEach(function(m){ (byR[m[1]] = byR[m[1]] || []).push(m[0]); (byS[up(m[0])] = byS[up(m[0])] || []).push(m[1]); if (m[2] && m[2] !== m[1]) asal[up(m[0])] = m[2]; });
+  LK.idx = { R: R, S: S2, G: G, byR: byR, byS: byS, asal: asal, lor: Object.keys(lor).sort() };
   if (!LK.lor) LK.lor = '';
 }
 function pgLok(fresh){
@@ -1281,11 +1282,12 @@ function lkBuka(kode){
   var sk = I.byR[k] || [];
   modal('<div class="small" style="color:var(--pri);font-weight:800">LOKASI</div><h3 style="margin:2px 0 4px">' + esc(k) + '</h3>' +
     '<div class="small muted">' + (r.tempel ? '✓ Label sudah ditempel' : 'Label belum ditempel') + (r.cek ? ' · cek terakhir ' + esc(r.cek) + ' ' + esc(r.w) : '') + '</div>' +
-    (r.lama ? '<div class="note warn" style="margin-top:8px"><b>🏷 Label lama</b> – mapping slot ini berubah setelah labelnya dicetak. Cetak ulang label di web (Mapping Lokasi) lalu tempel ulang.</div>' : '') +
+    (r.lama ? '<div class="note warn" style="margin-top:8px"><b>🏷 Label lama</b> – mapping slot ini berubah setelah labelnya dicetak. Tekan <b>Minta cetak ulang</b>, nanti admin mencetaknya dari web (Mapping Lokasi ▸ Label) lalu tempel ulang.</div>' : '') +
+    '<button class="btn" id="lkUlang" style="width:100%;justify-content:center;margin-top:8px' + (r.lama ? ';border-color:#f59e0b;color:#f59e0b;font-weight:800' : '') + '" onclick="lkUlang(this)">🖨 ' + (r.minta ? 'Sudah diminta cetak ulang ✓' : 'Minta cetak ulang label') + '</button>' +
     '<div class="sec" style="margin-top:12px">Seharusnya di rak ini</div>' +
     (sk.length ? sk.map(function(s){ var o = I.S[up(s)] || { sku: s };
       return '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">' + (o.img ? '<img src="' + esc(o.img) + '" referrerpolicy="no-referrer" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)" onclick="lkZoom(this.src)">' : thumb('')) +
-        '<div style="flex:1;min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small muted">' + esc(o.nama || '') + '</div><div class="small">GTIN <b>' + esc(o.gtin || 'belum ada') + '</b> · stok ' + fmt(o.stok || 0) + '</div>' + (o.lok ? '<div class="small" style="color:' + ((',' + String(o.lok).replace(/ \(\d+\)/g, '').replace(/ /g, '') + ',').indexOf(',' + k + ',') >= 0 ? '#16a34a' : '#b45309') + '">BigSeller: ' + esc(o.lok) + '</div>' : '') + '</div></div>'; }).join('')
+        '<div style="flex:1;min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small muted">' + esc(o.nama || '') + '</div><div class="small">GTIN <b>' + esc(o.gtin || 'belum ada') + '</b> · stok ' + fmt(o.stok || 0) + '</div>' + (I.asal && I.asal[up(o.sku)] ? '<div class="small" style="color:#0ea5e9;font-weight:700">📦 Pindahan dari slot ' + esc(I.asal[up(o.sku)]) + ' – ambil barangnya di sana</div>' : '') + (o.lok ? '<div class="small" style="color:' + ((',' + String(o.lok).replace(/ \(\d+\)/g, '').replace(/ /g, '') + ',').indexOf(',' + k + ',') >= 0 ? '#16a34a' : '#b45309') + '">BigSeller: ' + esc(o.lok) + '</div>' : '') + '</div></div>'; }).join('')
       : '<div class="note">Rak ini kosong di mapping.</div>') +
     '<div id="lkOut"></div>' +
     '<button class="btn pri" style="width:100%;justify-content:center;height:50px;margin-top:6px" onclick="lkScanBrg()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
@@ -1294,6 +1296,13 @@ function lkBuka(kode){
       '<button class="btn" style="flex:1" onclick="lkSimpan(\'KOSONG\',\'MANUAL\',\'\',\'Rak kosong\')">Rak kosong</button></div>' +
     '<div class="small muted" style="margin-top:6px">Barang di rak sama dengan gambar → <b>✓ Sesuai</b>. Barang beda → scan barcodenya, kembalikan ke rak mapping-nya.</div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>');
+}
+function lkUlang(btn){
+  var k = LK.k, r = LK.idx && LK.idx.R[k]; if (!k) return;
+  btn.disabled = true;
+  call('loc_app_cetak_ulang', { p_rak: k, p_alasan: r && r.lama ? 'label lama' : 'diminta dari APK' }).then(function(){
+    if (r) r.minta = true; btn.innerHTML = '🖨 Sudah diminta cetak ulang ✓'; toast('✔ ' + k + ' masuk daftar cetak ulang di web');
+  }).catch(function(e){ btn.disabled = false; toast(e.message || 'Gagal – cek sinyal', 5000); });
 }
 function lkZoom(src){ var w = document.createElement('div'); w.className = 'modal-bg'; w.style.zIndex = 200; w.innerHTML = '<img src="' + esc(src) + '" referrerpolicy="no-referrer" style="max-width:94vw;max-height:80vh;border-radius:14px;margin:auto">'; w.onclick = function(){ w.remove(); }; document.body.appendChild(w); }
 function lkScanBrg(){ openCam(function(c){ setTimeout(function(){ lkBrgGo(c); }, 50); }); }
