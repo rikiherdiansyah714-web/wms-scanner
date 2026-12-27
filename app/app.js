@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.1';
+var APP_VER = '1.9.2';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1164,7 +1164,7 @@ window.addEventListener('online', function(){ syncCek(true); });
 var LK = { d: null, lor: '', f: 'belum', q: '', idx: null, klien: ls('wk_lok_klien') || '' };
 function lkIndex(d){
   var R = {}, S2 = {}, G = {}, byR = {}, byS = {}, lor = {};
-  d.rak.forEach(function(r){ R[r[0]] = { kode: r[0], lor: r[1], rak: r[2], tier: r[3], slot: r[4], tempel: !!r[5], cek: r[6], w: r[7], oleh: r[8] }; lor[r[1]] = 1; });
+  d.rak.forEach(function(r){ R[r[0]] = { kode: r[0], lor: r[1], rak: r[2], tier: r[3], slot: r[4], tempel: !!r[5], cek: r[6], w: r[7], oleh: r[8], lama: !!r[9] }; lor[r[1]] = 1; });
   d.sku.forEach(function(s){ var o = { sku: s[0], gtin: s[1], nama: s[2], brand: s[3], stok: s[4], img: s[5], lok: s[6] }; S2[up(s[0])] = o; if (s[1]) (G[up(s[1])] = G[up(s[1])] || []).push(o); });
   d.map.forEach(function(m){ (byR[m[1]] = byR[m[1]] || []).push(m[0]); (byS[up(m[0])] = byS[up(m[0])] || []).push(m[1]); });
   LK.idx = { R: R, S: S2, G: G, byR: byR, byS: byS, lor: Object.keys(lor).sort() };
@@ -1281,15 +1281,16 @@ function lkBuka(kode){
   var sk = I.byR[k] || [];
   modal('<div class="small" style="color:var(--pri);font-weight:800">LOKASI</div><h3 style="margin:2px 0 4px">' + esc(k) + '</h3>' +
     '<div class="small muted">' + (r.tempel ? '✓ Label sudah ditempel' : 'Label belum ditempel') + (r.cek ? ' · cek terakhir ' + esc(r.cek) + ' ' + esc(r.w) : '') + '</div>' +
+    (r.lama ? '<div class="note warn" style="margin-top:8px"><b>🏷 Label lama</b> – mapping slot ini berubah setelah labelnya dicetak. Cetak ulang label di web (Mapping Lokasi) lalu tempel ulang.</div>' : '') +
     '<div class="sec" style="margin-top:12px">Seharusnya di rak ini</div>' +
     (sk.length ? sk.map(function(s){ var o = I.S[up(s)] || { sku: s };
       return '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">' + (o.img ? '<img src="' + esc(o.img) + '" referrerpolicy="no-referrer" style="width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line)" onclick="lkZoom(this.src)">' : thumb('')) +
-        '<div style="flex:1;min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small muted">' + esc(o.nama || '') + '</div><div class="small">GTIN <b>' + esc(o.gtin || 'belum ada') + '</b> · stok ' + fmt(o.stok || 0) + '</div></div></div>'; }).join('')
+        '<div style="flex:1;min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small muted">' + esc(o.nama || '') + '</div><div class="small">GTIN <b>' + esc(o.gtin || 'belum ada') + '</b> · stok ' + fmt(o.stok || 0) + '</div>' + (o.lok ? '<div class="small" style="color:' + ((',' + String(o.lok).replace(/ \(\d+\)/g, '').replace(/ /g, '') + ',').indexOf(',' + k + ',') >= 0 ? '#16a34a' : '#b45309') + '">BigSeller: ' + esc(o.lok) + '</div>' : '') + '</div></div>'; }).join('')
       : '<div class="note">Rak ini kosong di mapping.</div>') +
     '<div id="lkOut"></div>' +
     '<button class="btn pri" style="width:100%;justify-content:center;height:50px;margin-top:6px" onclick="lkScanBrg()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
     '<div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="lkBrg" placeholder="atau ketik GTIN" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')lkBrgGo(this.value)"><button class="btn" onclick="lkBrgGo($(\'lkBrg\').value)">Cek</button></div>' +
-    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sk.length ? '<button class="btn" style="flex:1" onclick="lkSimpan(\'SESUAI\',\'GAMBAR\',\'' + esc(sk[0]) + '\',\'Dicocokkan dengan gambar\')">✓ Sama dgn gambar</button>' : '') +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sk.length && sk.some(function(s){ var o = I.S[up(s)]; return !o || !o.gtin; }) ? '<button class="btn" style="flex:1" onclick="lkSimpan(\'SESUAI\',\'GAMBAR\',\'' + esc(sk[0]) + '\',\'Barang tanpa GTIN – dicocokkan dengan gambar\')">✓ Sama dgn gambar (tanpa barcode)</button>' : '') +
       '<button class="btn" style="flex:1" onclick="lkSimpan(\'KOSONG\',\'MANUAL\',\'\',\'Rak kosong\')">Rak kosong</button></div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>');
 }
