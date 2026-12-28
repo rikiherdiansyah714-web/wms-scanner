@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.11';
+var APP_VER = '1.9.12';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1323,7 +1323,7 @@ function lkRender(){
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
       '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + (lkPda() ? '📟 <span>PDA siap – tekan tombol scan ke label lokasi</span>' : svg('scan') + '<span>Scan QR label lokasi</span>') + '</button>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px" onclick="lkScanCari()">' + svg('scan') + '<span>Scan barcode</span></button>' +
-      '<label class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px;cursor:pointer">📸 <span>Cari pakai foto</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="lkFoto(this)"></label></div></div>' +
+      '<button class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px" onclick="lkFotoKam()">📸 <span>Cari pakai foto</span></button><input type="file" id="lkFotoIn" accept="image/*" style="display:none" onchange="lkFoto(this)"></div></div>' +
     '<div id="lkFotoBox">' + (LK.fotoH || '') + '</div>' +
     cariH +
     '<div class="sec">Per lorong</div><div class="card" style="padding:8px 12px">' + I.lor.map(function(l){ var s = lkStat(l);
@@ -1359,6 +1359,24 @@ function lkCariHtml(){
 }
 function lkScanCari(){ openCam(function(c){ setTimeout(function(){ var k = up(c).trim(); if (LK.idx.R[k]) { lkBuka(k); return; } LK.q = c; LK.f = 'semua'; lkRender(); var e = $('lkCari'); if (e) e.scrollIntoView({ block: 'start' }); }, 50); }); }
 /* cari SKU dari foto barang (AI di server – Edge Function lok-foto) */
+/** Kamera langsung di aplikasi untuk "Cari pakai foto" (WebView tidak selalu bisa membuka kamera dari input file). */
+function lkFotoKam(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('lkFotoIn').click(); return; }
+  modal('<h3 style="margin:0 0 8px">📸 Foto barang</h3><div style="position:relative;background:#000;border-radius:12px;overflow:hidden"><video id="fkV" autoplay playsinline muted style="width:100%;display:block;max-height:60vh;object-fit:cover"></video></div>' +
+    '<div class="small muted" style="margin-top:6px">Arahkan ke tulisan merek & varian di kemasan, lalu tekan Ambil foto.</div>' +
+    '<div class="acts" style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="fkBatal">Batal</button><button class="btn" id="fkGal">🖼 Galeri</button><button class="btn pri" id="fkAmbil" style="flex:1;justify-content:center">📸 Ambil foto</button></div>');
+  var st = null, stop = function(){ if (st) st.getTracks().forEach(function(t){ t.stop(); }); st = null; };
+  $('fkBatal').onclick = function(){ stop(); closeModal(); };
+  $('fkGal').onclick = function(){ stop(); closeModal(); $('lkFotoIn').click(); };
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } }, audio: false }).then(function(s){
+    st = s; var v = $('fkV'); if (!v) { stop(); return; } v.srcObject = s;
+    $('fkAmbil').onclick = function(){
+      if (!v.videoWidth) return toast('Kamera belum siap');
+      var k = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); stop(); closeModal(); snd('half'); lkFotoKirim(c.toDataURL('image/jpeg', 0.85));
+    };
+  }).catch(function(){ stop(); closeModal(); toast('Kamera tidak bisa dibuka – pilih dari galeri', 3500); $('lkFotoIn').click(); });
+}
 function lkFoto(inp){
   var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
   var box = $('lkFotoBox'), url = URL.createObjectURL(f), im = new Image();
@@ -1366,7 +1384,14 @@ function lkFoto(inp){
   im.onload = function(){
     var k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-    var foto = c.toDataURL('image/jpeg', 0.8);
+    lkFotoKirim(c.toDataURL('image/jpeg', 0.8));
+  };
+  im.onerror = function(){ box.innerHTML = '<div class="note warn">Foto tidak bisa dibaca.</div>'; };
+  im.src = url;
+}
+function lkFotoKirim(foto){
+  var box = $('lkFotoBox');
+  box.innerHTML = '<div class="card">' + loading('AI membaca foto & mencari SKU di ' + esc(LK.d.klien) + '… (±10–30 detik, kalau perlu dicari di Google)') + '</div>'; box.scrollIntoView({ block: 'start' });
     var h = { 'Content-Type': 'application/json', apikey: SUPA_ANON }; if (/^eyJ/.test(SUPA_ANON)) h.Authorization = 'Bearer ' + SUPA_ANON;
     fetch(SUPA_URL + '/functions/v1/lok-foto', { method: 'POST', headers: h, body: JSON.stringify({ token: S.token, klien: LK.d.klien, foto: foto }) })
       .then(function(r){ return r.json(); }).then(function(r){
@@ -1378,15 +1403,16 @@ function lkFoto(inp){
             '<div class="small" style="margin:8px 0 4px"><b>Seharusnya di:</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + rakH(r.rak) + '</div>' + (r.yakin < 70 ? '<div class="small" style="margin-top:6px;color:#b45309">⚠ Keyakinan rendah – cocokkan dengan mata.</div>' : '')
             : '<div style="font-weight:800;margin-top:8px">SKU belum ketemu</div>') +
           '<div class="small muted" style="margin-top:8px">Terbaca: ' + esc([b.merek, b.nama, b.varian, b.ukuran].filter(Boolean).join(' · ') || '-') + (b.barcode ? ' · barcode ' + esc(b.barcode) : '') + (r.alasan ? ' — ' + esc(r.alasan) : '') + '</div></div>';
+        if (r.lens || (r.web && r.web.length)) { var ln = r.lens || {}, q = [ln.merek, ln.nama, ln.varian, ln.ukuran].filter(Boolean).join(' ');
+          x += '<div class="card" style="margin-top:8px"><div class="small" style="font-weight:800">🔎 Hasil cari di Google (seperti Google Lens)</div>' + (q ? '<div style="margin-top:4px">' + esc(q) + '</div>' : '') +
+            (r.web || []).map(function(w){ return '<a class="small" style="display:block;margin-top:4px;color:var(--pri)" href="' + esc(w.url) + '" target="_blank" rel="noopener">↗ ' + esc(w.judul || w.url) + '</a>'; }).join('') +
+            (q ? '<a class="btn sm" style="margin-top:8px" href="https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">Buka di Google Shopping</a>' : '') + '</div>'; }
         var lain = (r.kandidat || []).filter(function(k){ return k.sku !== r.sku; });
         if (lain.length) x += '<div class="sec">Kandidat lain</div>' + lain.map(function(k){ var s0 = I.S[up(k.sku)] || k; return '<div class="it">' + thumb(s0.img) + '<div class="info"><div class="sk">' + esc(k.sku) + '</div><div class="jd">' + esc(k.nama || '') + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + rakH(k.rak) + '</div></div></div>'; }).join('');
         if (!o && !lain.length) x += '<div class="note warn small">Coba klien lain di chip paling atas, atau foto ulang dengan tulisan kemasan yang jelas.</div>';
         LK.fotoH = x + '<button class="btn" style="width:100%;justify-content:center;margin:8px 0 4px" onclick="LK.fotoH=\'\';$(\'lkFotoBox\').innerHTML=\'\'">Tutup hasil foto</button>';
         box = $('lkFotoBox') || box; box.innerHTML = LK.fotoH;
       }).catch(function(e){ box.innerHTML = '<div class="note warn">' + esc(/fetch/i.test(e.message) ? 'Tidak ada koneksi / server AI belum siap.' : e.message) + '</div>'; });
-  };
-  im.onerror = function(){ box.innerHTML = '<div class="note warn">Foto tidak bisa dibaca.</div>'; };
-  im.src = url;
 }
 function lkKlien(k){ if (k === LK.klien) return; LK.klien = k; LK.d = null; LK.idx = null; LK.lor = ''; ls('wk_lok_klien', k); pgLok(); }
 function lkPda(){ return (ls('wk_scanmode') || 'hp') === 'pda'; }
