@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.7';
+var APP_VER = '1.9.8';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -779,8 +779,10 @@ function pdaRender(warn){
 }
 /* scanner PDA mengetik sangat cepat lalu (biasanya) Enter. Tangkap juga kalau fokus lepas dari kotak input,
    dan kalau scanner tidak mengirim Enter (selesai = jeda 120 ms). */
+function pdaAktif(){ return (PDA.on && S.tab === 'sw') || (S.tab === 'lok' && lkPda()); }
+function pdaKirim(v){ if (S.tab === 'lok') lkPdaHit(v); else pdaHit(v); }
 document.addEventListener('keydown', function(e){
-  if (!PDA.on || S.tab !== 'sw') return;
+  if (!pdaAktif()) return;
   var t = e.target; if (t && t.id === 'pdaIn') {
     if (e.key === 'Enter') return;
     var nw = Date.now(); if (!t.value || nw - (PDA.inAt || 0) > 120) PDA.inS = nw; PDA.inAt = nw; clearTimeout(PDA.tIn);
@@ -788,11 +790,11 @@ document.addEventListener('keydown', function(e){
     PDA.tIn = setTimeout(function(){ var i = $('pdaIn'); if (i && i.value.length >= 3 && PDA.inAt - PDA.inS < 400) { var v = i.value; i.value = ''; pdaHit(v); } }, 150); return; }
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
   var now = Date.now();
-  if (e.key === 'Enter') { if (PDA.buf.length >= 3) { var v = PDA.buf; PDA.buf = ''; clearTimeout(PDA.t); pdaHit(v); } return; }
+  if (e.key === 'Enter') { if (PDA.buf.length >= 3) { var v = PDA.buf; PDA.buf = ''; clearTimeout(PDA.t); pdaKirim(v); } return; }
   if (e.key && e.key.length === 1) {
     if (now - PDA.at > 120) PDA.buf = '';
     PDA.buf += e.key; PDA.at = now; clearTimeout(PDA.t);
-    PDA.t = setTimeout(function(){ if (PDA.buf.length >= 3) { var v = PDA.buf; PDA.buf = ''; pdaHit(v); } else PDA.buf = ''; }, 120);
+    PDA.t = setTimeout(function(){ if (PDA.buf.length >= 3) { var v = PDA.buf; PDA.buf = ''; pdaKirim(v); } else PDA.buf = ''; }, 120);
   }
 });
 
@@ -1292,12 +1294,12 @@ function lkRender(){
     return true; });
   var tot = list.length; list = list.slice(0, 300);
   var KL = LK.d.klienList || [LK.d.klien];
-  $('page').innerHTML =
+  $('page').innerHTML = lkModeHtml() +
     (KL.length > 1 ? '<div class="chips" style="margin-bottom:10px">' + KL.map(function(k){ return '<button class="chip' + (k === LK.d.klien ? ' on' : '') + '" onclick="lkKlien(\'' + esc(k) + '\')">' + esc(k.replace(/ (VERTICAL )?JAKARTA$/, '')) + '</button>'; }).join('') + '</div>' : '') +
     '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Progres tempel label</b><b style="font-size:20px">' + pc(all.tp, all.n) + '%</b></div>' +
       '<div class="bar"><div style="width:' + pc(all.tp, all.n) + '%"></div></div>' +
       '<div class="small muted" style="margin-top:8px">' + fmt(all.tp) + ' dari ' + fmt(all.n) + ' lokasi · ✓ ' + fmt(all.ok) + ' sesuai · <span style="color:var(--bad,#dc2626)">✕ ' + fmt(all.beda) + ' beda</span>' + (all.lain ? ' · ' + fmt(all.lain) + ' kosong/tak dikenal' : '') + '</div>' +
-      '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + svg('scan') + '<span>Scan QR label lokasi</span></button>' +
+      '<button class="btn pri" style="width:100%;justify-content:center;height:52px;margin-top:12px;font-size:15.5px" onclick="lkScanRak()">' + (lkPda() ? '📟 <span>PDA siap – tekan tombol scan ke label lokasi</span>' : svg('scan') + '<span>Scan QR label lokasi</span>') + '</button>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px" onclick="lkScanCari()">' + svg('scan') + '<span>Scan barcode</span></button>' +
       '<label class="btn" style="min-width:0;justify-content:center;height:46px;padding:0 8px;cursor:pointer">📸 <span>Cari pakai foto</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="lkFoto(this)"></label></div></div>' +
     '<div id="lkFotoBox">' + (LK.fotoH || '') + '</div>' +
@@ -1365,7 +1367,10 @@ function lkFoto(inp){
   im.src = url;
 }
 function lkKlien(k){ if (k === LK.klien) return; LK.klien = k; LK.d = null; LK.idx = null; LK.lor = ''; ls('wk_lok_klien', k); pgLok(); }
-function lkScanRak(){ openCam(function(c){ lkBuka(c); }); }
+function lkPda(){ return (ls('wk_scanmode') || 'hp') === 'pda'; }
+function lkMode(m){ ls('wk_scanmode', m); toast(m === 'pda' ? '📟 Mode PDA: pakai tombol scan bawaan PDA' : '📱 Mode HP: scan pakai kamera'); lkRender(); }
+function lkModeHtml(){ var p = lkPda(); return '<div class="chips" style="margin-bottom:10px"><button class="chip' + (!p ? ' on' : '') + '" onclick="lkMode(\'hp\')">📱 HP (kamera)</button><button class="chip' + (p ? ' on' : '') + '" onclick="lkMode(\'pda\')">📟 PDA (scanner)</button></div>'; }
+function lkScanRak(){ if (lkPda()) { toast('📟 Tekan tombol scan PDA ke label lokasi', 2500); return; } openCam(function(c){ lkBuka(c); }); }
 function lkSkuBy(code, prefer){
   var I = LK.idx, c = up(code); if (!c) return null;
   if (I.S[c]) return I.S[c];
@@ -1388,7 +1393,7 @@ function lkBuka(kode){
         '<div style="flex:1;min-width:0"><b style="word-break:break-all">' + esc(o.sku) + '</b><div class="small muted">' + esc(o.nama || '') + '</div><div class="small">GTIN <b>' + esc(o.gtin || 'belum ada') + '</b> · stok ' + fmt(o.stok || 0) + '</div>' + (I.asal && I.asal[up(o.sku)] ? '<div class="small" style="color:#0ea5e9;font-weight:700">📦 Pindahan dari slot ' + esc(I.asal[up(o.sku)]) + ' – ambil barangnya di sana</div>' : '') + (o.lok ? '<div class="small" style="color:' + ((',' + String(o.lok).replace(/ \(\d+\)/g, '').replace(/ /g, '') + ',').indexOf(',' + k + ',') >= 0 ? '#16a34a' : '#b45309') + '">BigSeller: ' + esc(o.lok) + '</div>' : '') + '</div></div>'; }).join('')
       : '<div class="note">Rak ini kosong di mapping.</div>') +
     '<div id="lkOut"></div>' +
-    '<button class="btn pri" style="width:100%;justify-content:center;height:50px;margin-top:6px" onclick="lkScanBrg()">' + svg('scan') + '<span>Scan barcode barang</span></button>' +
+    '<button class="btn pri" style="width:100%;justify-content:center;height:50px;margin-top:6px" onclick="lkScanBrg()">' + (lkPda() ? '📟 <span>Scan barcode barang pakai tombol PDA</span>' : svg('scan') + '<span>Scan barcode barang</span>') + '</button>' +
     '<div style="display:flex;gap:8px;margin-top:8px"><input class="inp" id="lkBrg" placeholder="atau ketik GTIN" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')lkBrgGo(this.value)"><button class="btn" onclick="lkBrgGo($(\'lkBrg\').value)">Cek</button></div>' +
     '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' + (sk.length ? '<button class="btn" style="flex:1;background:#16a34a;border-color:#16a34a;color:#fff;font-weight:800" onclick="lkSimpan(\'SESUAI\',\'MANUAL\',\'' + esc(sk[0]) + '\',\'Dicek fisik – sesuai\')">✓ Sesuai</button>' : '') +
       '<button class="btn" style="flex:1" onclick="lkSimpan(\'KOSONG\',\'MANUAL\',\'\',\'Rak kosong\')">Rak kosong</button></div>' +
@@ -1403,7 +1408,14 @@ function lkUlang(btn){
   }).catch(function(e){ btn.disabled = false; toast(e.message || 'Gagal – cek sinyal', 5000); });
 }
 function lkZoom(src){ var w = document.createElement('div'); w.className = 'modal-bg'; w.style.zIndex = 200; w.innerHTML = '<img src="' + esc(src) + '" referrerpolicy="no-referrer" style="max-width:94vw;max-height:80vh;border-radius:14px;margin:auto">'; w.onclick = function(){ w.remove(); }; document.body.appendChild(w); }
-function lkScanBrg(){ openCam(function(c){ setTimeout(function(){ lkBrgGo(c); }, 50); }); }
+function lkScanBrg(){ if (lkPda()) { toast('📟 Tekan tombol scan PDA ke barcode barang', 2500); return; } openCam(function(c){ setTimeout(function(){ lkBrgGo(c); }, 50); }); }
+/** scan dari PDA di tab Label: kode lokasi → buka lokasi; selain itu (saat lokasi terbuka) → cek barang. */
+function lkPdaHit(code){
+  var c = up(String(code || '').trim()); if (!c || !LK.idx) return;
+  if (LK.idx.R[c]) { if ($('lkOut')) closeModal(); snd('half'); lkBuka(c); return; }
+  if (LK.k && $('lkOut')) { lkBrgGo(c); return; }
+  snd('err'); toast('Scan LABEL LOKASI dulu (' + c + ' bukan kode lokasi)', 3000);
+}
 function lkBrgGo(code){
   var I = LK.idx, k = LK.k, c = String(code || '').trim(); if (!k || !c || !$('lkOut')) return;
   var sk = I.byR[k] || [], o = lkSkuBy(c, sk); LK.scan = c;
@@ -1430,7 +1442,7 @@ function lkSimpan(hasil, cara, skuScan, cat){
     LK.d.hari = [[new Date().toTimeString().slice(0, 5), k, hasil, skuScan || '', r.oleh]].concat(LK.d.hari || []);
     closeModal(); if (hasil === 'SESUAI' || hasil === 'KOSONG') { beep(); toast('✔ ' + k + ' ' + hasil.toLowerCase()); } else toast(k + ': ' + hasil + ' dicatat');
     lkRender();
-    setTimeout(lkScanRak, 350);   // langsung lanjut scan rak berikutnya
+    if (!lkPda()) setTimeout(lkScanRak, 350);   // HP: langsung buka kamera untuk rak berikutnya; PDA: tinggal scan label berikutnya
   }).catch(function(e){ Array.prototype.forEach.call(b, function(x){ x.disabled = false; }); toast(e.message || 'Gagal menyimpan – cek sinyal', 5000); });
 }
 
