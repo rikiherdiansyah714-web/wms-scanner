@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.5';
+var APP_VER = '1.9.6';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -220,6 +220,8 @@ function cLoad(silent){
     ls('wk_cnt', { tgl: S.cnt.tgl, items: S.cnt.items }); if (S.tab === 'count') cRender();
   }).catch(function(e){ if (!silent && S.tab === 'count') { toast('Gagal memuat: ' + e.message + ' (pakai data terakhir)', 4000); if (!S.cnt.items.length) $('cList').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; } });
 }
+function cHariIni(){ return new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); }
+function cLama(){ return !!(S.cnt.tgl && S.cnt.items.length && String(S.cnt.tgl).slice(0, 10) !== cHariIni()); }
 function cRender(){
   if (!$('cList')) return;
   var I = S.cnt.items, nn = {}; CF.forEach(function(f){ nn[f[0]] = I.filter(function(it){ return cInF(it, f[0]); }).length; });
@@ -228,14 +230,15 @@ function cRender(){
   setTitle('Counting', (S.cnt.tgl || '') + ' · ' + nn.sudah + '/' + I.length + ' baris');
   $('cChips').innerHTML = CF.map(function(f){ return '<button class="chip' + (S.cnt.f === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + nn[f[0]] + '</span></button>'; }).join('');
   var q = up(S.cnt.q), L = I.filter(function(it){ return cInF(it, S.cnt.f) && (!q || (up(it.rak) + ' ' + up(it.sku) + ' ' + up(it.gtin) + ' ' + up(it.gtin_in) + ' ' + up(it.judul)).indexOf(q) >= 0); });
-  $('cList').innerHTML = L.length ? '<div class="items">' + L.slice(0, 250).map(function(it){
+  var lamaH = cLama() ? '<div class="note warn" style="margin-bottom:10px"><b>⚠ Daftar lama tanggal ' + esc(String(S.cnt.tgl).slice(0, 10)) + ' – jangan dihitung.</b><br>Daftar hari ini belum dibuat supervisor. Hasil hitung dari daftar lama tidak akan masuk sistem. Tarik ke bawah untuk muat ulang setelah supervisor klik Proses.</div>' : '';
+  $('cList').innerHTML = lamaH + (L.length ? '<div class="items">' + L.slice(0, 250).map(function(it){
     var st = cStOf(it);
     return '<div class="it' + (st ? ' s-' + st : '') + '" data-id="' + esc(it.id) + '">' + thumb(it.img) + '<div class="info"><div class="rk">' + esc(it.rak) + (it.src ? ' <span class="tag t-warn">' + esc(it.src) + '</span>' : '') + '</div><div class="sk">' + esc(it.sku) + '</div><div class="jd">' + esc(it.judul || '') + '</div>' +
       '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">' + (it.need_gtin && !it.gtin_in ? '<span class="tag t-warn">Butuh GTIN</span>' : '') + (st ? '<span class="tag ' + (st === 'Match' ? 't-ok' : 't-bad') + '">' + st + ' · fisik ' + it.fis + '</span>' : '') +
       (it.pend ? '<span class="tag t-gray">⏳ di HP</span>' : it.synced === false ? '<span class="tag t-gray">↻ ke Sheet</span>' : '') + (it.sync_err ? '<span class="tag t-bad">gagal sinkron</span>' : '') + '</div></div>' +
       '<div class="qb"><div class="l">Sistem</div><div class="v">' + it.sys + '</div><div class="small muted">' + esc(it.wh || '') + '</div></div></div>';
   }).join('') + '</div>' + (L.length > 250 ? '<div class="muted small" style="text-align:center;margin-top:8px">+' + (L.length - 250) + ' lagi – persempit pencarian</div>' : '')
-  : '<div class="card empty">' + (!I.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:var(--ink)">“' + esc(S.cnt.q) + '” tidak ada di daftar hari ini.</b><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm pri" onclick="cAddOpen(S.cnt.q)">Cari di stok &amp; tambah</button><button class="btn sm" onclick="S.cnt.q=\'\';$(\'cq\').value=\'\';cRender()">Hapus pencarian</button></div>' : 'Tidak ada baris di filter ini.') + '</div>';
+  : '<div class="card empty">' + (!I.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:var(--ink)">“' + esc(S.cnt.q) + '” tidak ada di daftar hari ini.</b><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm pri" onclick="cAddOpen(S.cnt.q)">Cari di stok &amp; tambah</button><button class="btn sm" onclick="S.cnt.q=\'\';$(\'cq\').value=\'\';cRender()">Hapus pencarian</button></div>' : 'Tidak ada baris di filter ini.') + '</div>');
 }
 function cCari(code){
   var c = up(code); if (!c) return; var I = S.cnt.items;
@@ -249,6 +252,7 @@ function cCari(code){
 function qInput(id, val, lbl, cls){ return '<div class="bx ' + (cls || '') + '"><b>' + lbl + '</b><div class="qrow"><button type="button" onclick="qStep(\'' + id + '\',-1)">−</button><input id="' + id + '" type="number" inputmode="numeric" min="0" value="' + (val == null ? '' : val) + '"><button type="button" onclick="qStep(\'' + id + '\',1)">+</button></div></div>'; }
 function qStep(id, k){ var q = $(id); q.value = Math.max(0, n(q.value) + k); q.dispatchEvent(new Event('input')); }
 function cOpen(id){
+  if (cLama()) { toast('Daftar lama (' + String(S.cnt.tgl).slice(0, 10) + ') – jangan dihitung. Tunggu daftar hari ini dari supervisor.', 5000); return; }
   var it = S.cnt.items.filter(function(x){ return x.id === id; })[0]; if (!it) return;
   var needG = it.need_gtin && !it.gtin_in, alt = (it.alt || []).filter(function(a){ return up(a.rak) !== up(it.rak); });
   modal('<div style="display:flex;gap:12px;align-items:center">' + thumb(it.img) + '<div style="flex:1;min-width:0"><div class="small" style="color:var(--pri);font-weight:800">' + esc(it.rak) + '</div><h3 style="word-break:break-all">' + esc(it.sku) + '</h3><div class="small muted">' + esc(it.judul || '') + '</div></div></div>' +
@@ -302,6 +306,7 @@ function cHist(wh, sku){
   }).catch(function(e){ $('hB').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
 }
 function cAddOpen(q){
+  if (cLama()) { toast('Daftar lama – tunggu daftar hari ini dari supervisor.', 4000); return; }
   modal('<h3>Tambah SKU ke hitungan</h3><p class="desc">Cari dari upload stok rak terakhir. Semua raknya masuk daftar hitung hari ini (±1 menit).</p>' +
     '<div class="row2"><input class="txt" id="aQ" placeholder="SKU, GTIN atau nama" value="' + esc(q || '') + '"><button class="btn" id="aS">' + svg('scan') + '</button><button class="btn pri" id="aGo">Cari</button></div><div id="aRes" style="margin-top:10px"></div><div class="acts"><button class="btn" onclick="closeModal()">Tutup</button></div>',
     function(){
