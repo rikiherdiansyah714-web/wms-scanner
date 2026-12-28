@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.10';
+var APP_VER = '1.9.11';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1301,8 +1301,10 @@ function lkRender(){
   if (S.tab !== 'lok') return;
   var I = LK.idx, all = lkStat(''), pc = function(a, b){ return b ? Math.round(a / b * 100) : 0; }, cariH = lkCariHtml();
   // terlewat = slot berisi SKU yang belum dicek, padahal slot lain di rak yang sama sudah dicek
-  var G = {}, nBlm = 0, nLw = 0; Object.keys(I.R).forEach(function(k){ var r = I.R[k], g = r.lor + '-' + r.rak; if (r.cek && (!G[g] || k > G[g])) G[g] = k; });
-  Object.keys(I.R).forEach(function(k){ var r = I.R[k]; r.isi = (I.byR[k] || []).length > 0; r.blm = r.isi && !r.cek; r.lewat = r.blm && !!G[r.lor + '-' + r.rak] && k < G[r.lor + '-' + r.rak]; if (!LK.lor || r.lor === LK.lor) { if (r.blm) nBlm++; if (r.lewat) nLw++; } });
+  var G = {}, nBlm = 0, nLw = 0, LT = {}, PL = {}, TG = {}, tk = function(w){ if (w === 'baru') return 99999999; var x = String(w || '').match(/(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/); return x ? (+x[2]) * 1e6 + (+x[1]) * 1e4 + (+x[3]) * 100 + (+x[4]) : 0; };
+  Object.keys(I.R).forEach(function(k){ var r = I.R[k], g = r.lor + '-' + r.rak; if (!r.cek) return; if (!G[g] || k > G[g]) G[g] = k; var p = r.oleh || '-', t = tk(r.w), L = LT[g] = LT[g] || {}; if (!L[p] || t > L[p]) L[p] = t; if (!PL[p] || t > PL[p].t) PL[p] = { g: g, t: t }; });
+  Object.keys(LT).forEach(function(g){ Object.keys(LT[g]).forEach(function(p){ if (PL[p] && PL[p].g !== g && PL[p].t > LT[g][p]) TG[g] = 1; }); });
+  Object.keys(I.R).forEach(function(k){ var r = I.R[k]; r.isi = (I.byR[k] || []).length > 0; r.blm = r.isi && !r.cek; r.lewat = r.blm && !!G[r.lor + '-' + r.rak] && (TG[r.lor + '-' + r.rak] || k < G[r.lor + '-' + r.rak]); if (!LK.lor || r.lor === LK.lor) { if (r.blm) nBlm++; if (r.lewat) nLw++; } });
   var list = Object.keys(I.R).map(function(k){ return I.R[k]; }).filter(function(r){
     if (LK.lor && r.lor !== LK.lor) return false;
     if (LK.f === 'blmcek' && !r.blm) return false;
