@@ -421,6 +421,22 @@ img.thumb{cursor:zoom-in;background:#fff}
 .chat-men{position:relative;margin:0 12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:var(--shadow);max-height:240px;overflow:auto}
 .chat-men div{padding:8px 12px;cursor:pointer}.chat-men div.on,.chat-men div:hover{background:var(--hover)}
 .chat-badge.at{background:#f59e0b}
+
+/* v1.9.18 beranda baru */
+.hero2{padding:18px 16px 14px;position:relative;overflow:hidden}
+.hero2:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero2 .hs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;position:relative;z-index:1}
+.hero2 .hs div{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:9px 10px;min-width:0}
+.hero2 .hs span{display:block;font-size:11px;opacity:.85;font-weight:600}
+.hero2 .hs b{display:block;font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1.15;font-variant-numeric:tabular-nums}
+.hero2 .hs em{display:block;font-style:normal;font-size:10.5px;opacity:.8}
+.hcard{position:relative;overflow:hidden}
+.hcard .hc-t{display:flex;align-items:center;gap:10px}.hcard .hc-t .ic{margin-bottom:0;width:34px;height:34px;flex:none}.hcard .hc-t b{font-size:14px}
+.hcard .v{font-size:30px;margin-top:10px;font-variant-numeric:tabular-nums}.hcard .v small{font-size:13px;color:var(--ink3);font-weight:700}
+.hcard .sp{display:block;width:100%;height:30px;margin-top:8px}
+.hcard.warn:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--warn)}
+.db-apk .db-seg{display:flex}.db-apk .db-seg button{flex:1}
+.db-apk .db-sum b{font-size:18px}
 </style>
 <style id="glass">
 /* ================= GLASS MODERN ================= */
@@ -872,5 +888,6 @@ try{document.getElementById('lgArt').innerHTML=loginArt();}catch(e){}
 <div id="cam" class="hide"><video id="cv" playsinline muted autoplay></video><div id="reader" class="hide"></div><div class="fr"></div>
   <div class="ct" id="ct">Arahkan barcode ke kotak</div><div class="last hide" id="cLast"></div>
   <div class="cb"><button class="btn sm" id="cTorch" style="display:none">🔦</button><button class="btn sm" id="cZoom" style="display:none">🔍 2x</button><button class="btn sm pri" id="cClose">Selesai</button></div></div>
-<script src="app.js?v=1.9.17"></script>
+<script src="dv.js?v=1.9.18"></script>
+<script src="app.js?v=1.9.18"></script>
 </body></html>
