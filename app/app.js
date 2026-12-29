@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.15';
+var APP_VER = '1.9.16';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1404,6 +1404,7 @@ function lkFotoKirim(foto){
         var rakH = function(raks){ return raks && raks.length ? raks.map(function(k){ return '<button class="chip on" onclick="lkBuka(\'' + esc(k) + '\')">📍 ' + esc(k) + '</button>'; }).join(' ') : '<span class="tag" style="background:#fef3c7;color:#92400e">belum ada lokasi di mapping</span>'; };
         var x = '<div class="card" style="border:2px solid ' + (o && r.yakin >= 70 ? '#22c55e' : '#f59e0b') + '"><div style="display:flex;gap:10px;align-items:center"><img src="' + foto + '" style="width:72px;height:72px;object-fit:cover;border-radius:10px">' + (o ? thumb(o.img) : '') + '</div>' +
           (o ? '<div class="small muted" style="margin-top:8px">SKU paling cocok · keyakinan AI ' + r.yakin + '%</div><div style="font-weight:800;font-size:16px">' + esc(o.sku) + '</div><div class="small">' + esc(o.nama || '') + (o.gtin ? ' · ' + esc(o.gtin) : '') + '</div>' +
+            (o.gtin ? '<div class="small" style="margin-top:6px;color:#b45309">⚠ SKU ini sudah punya GTIN ' + esc(o.gtin) + '. Kalau benar barang ini tapi barcode di kemasan beda, GTIN-nya perlu diperbarui.</div>' : '') +
             '<div class="small" style="margin:8px 0 4px"><b>Seharusnya di:</b></div><div style="display:flex;gap:6px;flex-wrap:wrap">' + rakH(r.rak) + '</div>' + (r.yakin < 70 ? '<div class="small" style="margin-top:6px;color:#b45309">⚠ Keyakinan rendah – cocokkan dengan mata.</div>' : '')
             : '<div style="font-weight:800;margin-top:8px">SKU belum ketemu</div>') +
           '<div class="small muted" style="margin-top:8px">Terbaca: ' + esc([b.merek, b.nama, b.varian, b.ukuran].filter(Boolean).join(' · ') || '-') + (b.barcode ? ' · barcode ' + esc(b.barcode) : '') + (r.alasan ? ' — ' + esc(r.alasan) : '') + '</div></div>';
@@ -1411,10 +1412,10 @@ function lkFotoKirim(foto){
           x += '<div class="card" style="margin-top:8px"><div class="small" style="font-weight:800">🔎 Hasil cari di Google (seperti Google Lens)</div>' + (q ? '<div style="margin-top:4px">' + esc(q) + '</div>' : '') +
             (r.web || []).map(function(w){ return '<a class="small" style="display:block;margin-top:4px;color:var(--pri)" href="' + esc(w.url) + '" target="_blank" rel="noopener">↗ ' + esc(w.judul || w.url) + '</a>'; }).join('') +
             (q ? '<a class="btn sm" style="margin-top:8px" href="https://www.google.com/search?tbm=shop&q=' + encodeURIComponent(q) + '" target="_blank" rel="noopener">Buka di Google Shopping</a>' : '') + '</div>'; }
-        var lain = (r.kandidat || []).filter(function(k){ return k.sku !== r.sku; });
-        if (lain.length) x += '<div class="sec">Kandidat lain</div>' + lain.map(function(k){ var s0 = I.S[up(k.sku)] || k; return '<div class="it">' + thumb(s0.img) + '<div class="info"><div class="sk">' + esc(k.sku) + '</div><div class="jd">' + esc(k.nama || '') + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + rakH(k.rak) + '</div></div></div>'; }).join('');
+        var gtOf = function(k){ return (I.S[up(k.sku)] || {}).gtin || k.gtin || ''; };
+        var lain = (r.kandidat || []).filter(function(k){ return k.sku !== r.sku; }).sort(function(a, b){ return (gtOf(a) ? 1 : 0) - (gtOf(b) ? 1 : 0); });   // 30/12 pilihan B: belum ber-GTIN di atas
+        if (lain.length) x += '<div class="sec">Kandidat lain</div><div class="small muted" style="margin:-4px 2px 6px">Yang belum punya GTIN di atas. Yang sudah ber-GTIN: cocokkan barcode di kemasan.</div>' + lain.map(function(k){ var s0 = I.S[up(k.sku)] || k, g = gtOf(k); return '<div class="it">' + thumb(s0.img) + '<div class="info"><div class="sk">' + esc(k.sku) + '</div><div class="jd">' + esc(k.nama || '') + '</div><div style="margin-top:4px">' + (g ? '<span class="tag t-warn">sudah punya GTIN · ' + esc(g) + '</span>' : '<span class="tag t-ok">belum ada GTIN</span>') + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + rakH(k.rak) + '</div></div></div>'; }).join('');
         if (!o && !lain.length) x += '<div class="note warn small">Coba klien lain di chip paling atas, atau foto ulang dengan tulisan kemasan yang jelas.</div>';
-        if (r.skip_gtin) x += '<div class="small muted" style="margin-top:6px">ℹ ' + r.skip_gtin + ' SKU yang GTIN-nya sudah terdaftar tidak ditampilkan – barang seperti itu cukup di-scan barcodenya.</div>';
         LK.fotoH = x + '<button class="btn" style="width:100%;justify-content:center;margin:8px 0 4px" onclick="LK.fotoH=\'\';$(\'lkFotoBox\').innerHTML=\'\'">Tutup hasil foto</button>';
         box = $('lkFotoBox') || box; box.innerHTML = LK.fotoH;
       }).catch(function(e){ box.innerHTML = '<div class="note warn">' + esc(/fetch/i.test(e.message) ? 'Tidak ada koneksi / server AI belum siap.' : e.message) + '</div>'; });
