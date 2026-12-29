@@ -733,7 +733,7 @@ a.btn{text-decoration:none}
 #bMenu{margin-right:-2px}
 /* login baru (v1.9.13) */
 #vLogin.lg2:not(.hide){position:fixed;inset:0;z-index:60;overflow:auto;background:#111A2E;color:#E2E8F0;display:flex;flex-direction:column}
-.lg-hero{position:relative;overflow:hidden;background:#0A1838;color:#fff;min-height:250px;flex:none;padding:18px 20px 22px;display:flex;flex-direction:column;box-sizing:border-box}
+.lg-hero{position:relative;overflow:hidden;background:#0A1838;color:#fff;min-height:330px;flex:none;padding:18px 20px 22px;display:flex;flex-direction:column;box-sizing:border-box}
 .lg-art{position:absolute;inset:0}
 .lg-art svg{width:100%;height:100%;display:block}
 .lg-art:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,24,56,.15),rgba(10,24,56,.55) 55%,#0A1838 96%)}
@@ -763,7 +763,7 @@ a.btn{text-decoration:none}
 .lg-btn svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.2}
 .lg-help{text-align:center;color:#94A3B8;font-size:13px;margin:22px 0 0}
 .lg-foot{margin-top:20px;padding-top:16px;border-top:1px solid #243049;text-align:center;font-size:11px;letter-spacing:2px;color:#64748B}
-@media(min-width:820px){#vLogin.lg2:not(.hide){flex-direction:row}.lg-hero{flex:1.3 1 0;min-width:0;min-height:100vh;padding:40px 48px}.lg-copy{margin:auto 0}.lg-copy h1{font-size:48px}.lg-copy p{font-size:15px}.lg-form{flex:1 1 0;min-width:400px;display:flex;flex-direction:column;justify-content:center;max-width:none;margin:0;padding:48px 5vw}.lg-form>*{width:100%;max-width:420px;align-self:center;box-sizing:border-box}}
+@media(min-width:820px){#vLogin.lg2:not(.hide){flex-direction:row}.lg-hero{flex:1.3 1 0;min-width:0;min-height:100vh;padding:40px 48px}.lg-copy{margin:auto 0 0}.lg-copy h1{font-size:48px}.lg-copy p{font-size:15px}.lg-form{flex:1 1 0;min-width:400px;display:flex;flex-direction:column;justify-content:center;max-width:none;margin:0;padding:48px 5vw}.lg-form>*{width:100%;max-width:420px;align-self:center;box-sizing:border-box}}
 </style>
 </head>
 <body>
@@ -785,28 +785,73 @@ a.btn{text-decoration:none}
 </div>
 <script>
 function loginArt(){
-  var VX=360,VY=300,W=720,H=640,o=[];
-  function P(x,y,d){var s=1/(1+0.55*d);return [VX+(x-VX)*s,VY+(y-VY)*s];}
-  function pg(a,f,x){return '<polygon points="'+a.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1);}).join(' ')+'" fill="'+f+'"'+(x||'')+'/>';}
-  function ln(a,b,c,w){return '<line x1="'+a[0].toFixed(1)+'" y1="'+a[1].toFixed(1)+'" x2="'+b[0].toFixed(1)+'" y2="'+b[1].toFixed(1)+'" stroke="'+c+'" stroke-width="'+w.toFixed(2)+'"/>';}
-  o.push('<svg viewBox="0 0 720 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="lgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0E2350"/><stop offset="1" stop-color="#1A3F82"/></linearGradient><linearGradient id="lgC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050C1E"/><stop offset="1" stop-color="#0B1A3A"/></linearGradient><radialGradient id="lgG" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#60A5FA" stop-opacity=".4"/><stop offset="1" stop-color="#60A5FA" stop-opacity="0"/></radialGradient></defs>');
-  o.push('<rect width="720" height="640" fill="url(#lgC)"/>');
-  o.push(pg([[0,640],[720,640],P(720,640,12),P(0,640,12)],'url(#lgF)'));
-  o.push('<ellipse cx="360" cy="300" rx="280" ry="210" fill="url(#lgG)"/>');
-  for(var d=0;d<10;d++){var a=P(310,-30,d),b=P(410,-30,d);o.push(ln(a,b,'#E0F2FE',Math.max(1,6/(1+0.55*d))));o.push(pg([a,b,P(480,640,d),P(240,640,d)],'#93C5FD',' opacity=".03"'));}
-  var L=[640,500,360,220,80],C=['#CBD5E1','#B6C3D6','#E2E8F0','#9FB2CC','#D5DEEA'];
-  [[150,0],[570,1]].forEach(function(sd){var x=sd[0];
-    for(var d=8;d>=0;d--){
-      for(var li=0;li<4;li++){var yb=L[li]-10,yt=L[li+1]+20;
-        for(var k=0;k<2;k++){var d1=d+k*0.5+0.05,d2=d+k*0.5+0.45,yt2=yt+((d+li+k+sd[1])%3)*18;
-          o.push(pg([P(x,yb,d1),P(x,yb,d2),P(x,yt2,d2),P(x,yt2,d1)],C[(d*2+k+li+sd[1])%5]));
-          o.push(ln(P(x,(yb+yt2)/2,d1),P(x,(yb+yt2)/2,d2),'#8193B0',Math.max(.3,1.2/(1+0.55*d))));}
-        o.push(pg([P(x,yb+10,d+.03),P(x,yb+10,d+.97),P(x,yb-1,d+.97),P(x,yb-1,d+.03)],'#7A4E2A'));}
-      for(li=1;li<5;li++)o.push(ln(P(x,L[li]+6,d),P(x,L[li]+6,d+1),'#EA580C',Math.max(1,10/(1+0.55*d))));
-      o.push(ln(P(x,640,d),P(x,70,d),'#2563EB',Math.max(1,13/(1+0.55*d))));
-    }});
-  o.push(pg([[170,640],[550,640],P(480,640,10),P(240,640,10)],'#BFDBFE',' opacity=".07"'));
-  o.push('</svg>');return o.join('');
+  /* v1.9.17: ilustrasi proses gudang yang bergerak – truk datang, scan receiving, conveyor, forklift putaway ke rak, picking, truk keluar */
+  var o=[],i,j,x;
+  o.push('<svg viewBox="0 0 720 640" preserveAspectRatio="xMidYMin slice" class="lgsvg" aria-hidden="true"><defs>'+
+    '<linearGradient id="lgC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071230"/><stop offset="1" stop-color="#14306A"/></linearGradient>'+
+    '<linearGradient id="lgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B3C7A"/><stop offset="1" stop-color="#0A1838"/></linearGradient>'+
+    '<radialGradient id="lgG" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#3B82F6" stop-opacity=".35"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0"/></radialGradient>'+
+    '<g id="bx"><rect x="-17" y="-30" width="34" height="30" rx="3" fill="#D9A066"/><rect x="-17" y="-30" width="34" height="7" fill="#C48A4E"/><rect x="-3" y="-30" width="6" height="30" fill="#E8C08E" opacity=".7"/><rect x="-11" y="-17" width="12" height="8" rx="1" fill="#fff" opacity=".85"/></g>'+
+    '</defs><style>'+
+    '.lg-mv{animation:lgBelt 9s linear infinite}'+
+    '@keyframes lgBelt{from{transform:translateX(-120px)}to{transform:translateX(840px)}}'+
+    '.lg-rol{animation:lgRol .6s linear infinite;transform-box:fill-box;transform-origin:center}@keyframes lgRol{to{transform:rotate(360deg)}}'+
+    '.lg-beam{animation:lgBeam 2.25s ease-in-out infinite}@keyframes lgBeam{0%,70%,100%{opacity:.15}80%{opacity:.95}}'+
+    '.lg-ok{animation:lgOk 2.25s ease-in-out infinite}@keyframes lgOk{0%,74%,100%{opacity:0;transform:translateY(6px)}82%,95%{opacity:1;transform:none}}'+
+    '.lg-fk{animation:lgFk 7s ease-in-out infinite}@keyframes lgFk{0%,8%{transform:translateX(0)}38%,62%{transform:translateX(118px)}92%,100%{transform:translateX(0)}}'+
+    '.lg-fork{animation:lgFork 7s ease-in-out infinite}@keyframes lgFork{0%,38%{transform:translateY(0)}48%,54%{transform:translateY(-92px)}62%,100%{transform:translateY(0)}}'+
+    '.lg-pal{animation:lgPal 7s ease-in-out infinite}@keyframes lgPal{0%,54%{opacity:1}56%,92%{opacity:0}100%{opacity:1}}'+
+    '.lg-rk{animation:lgRk 7s ease-in-out infinite}@keyframes lgRk{0%,53%{opacity:0}56%,94%{opacity:1}100%{opacity:0}}'+
+    '.lg-tr{animation:lgTr 11s ease-in-out infinite}@keyframes lgTr{0%{transform:translateX(260px)}18%,70%{transform:translateX(0)}88%,100%{transform:translateX(-40px);opacity:0}}'+
+    '.lg-pk{animation:lgPk 3s ease-in-out infinite;transform-box:fill-box;transform-origin:bottom}@keyframes lgPk{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}'+
+    '.lg-route{stroke-dasharray:6 10;animation:lgRoute 1.4s linear infinite}@keyframes lgRoute{to{stroke-dashoffset:-32}}'+
+    '.lg-dot{animation:lgDot 1.6s ease-in-out infinite}@keyframes lgDot{50%{opacity:.25}}'+
+    '@media(prefers-reduced-motion:reduce){.lgsvg *{animation:none!important}}'+
+    '</style>');
+  o.push('<rect width="720" height="640" fill="url(#lgC)"/><ellipse cx="360" cy="220" rx="330" ry="200" fill="url(#lgG)"/><g transform="translate(0,-120)">');
+  /* lampu gudang */
+  for(i=0;i<5;i++){x=120+i*120;o.push('<rect x="'+(x-34)+'" y="38" width="68" height="5" rx="2" fill="#E0F2FE" opacity=".8"/><path d="M'+(x-34)+' 43 L'+(x-70)+' 300 L'+(x+70)+' 300 L'+(x+34)+' 43Z" fill="#93C5FD" opacity=".035"/>');}
+  /* rak belakang (tujuan putaway & picking) */
+  for(j=0;j<4;j++){var rx=180+j*130;
+    o.push('<rect x="'+rx+'" y="96" width="8" height="300" fill="#2563EB"/><rect x="'+(rx+112)+'" y="96" width="8" height="300" fill="#2563EB"/>');
+    for(i=0;i<4;i++){var ry=130+i*74;o.push('<rect x="'+rx+'" y="'+ry+'" width="120" height="7" fill="#EA580C"/>');
+      for(var k=0;k<3;k++){if((i+j+k)%4===3)continue;var bxx=rx+14+k*34,bh=22+((i*3+k+j)%3)*8;o.push('<rect x="'+bxx+'" y="'+(ry-bh)+'" width="28" height="'+bh+'" rx="2" fill="'+(['#CBD5E1','#9FB2CC','#E2E8F0'][(i+k+j)%3])+'" opacity=".9"/>');}}
+  }
+  /* slot kosong di rak paling kiri yang diisi forklift */
+  o.push('<g class="lg-rk"><use href="#bx" x="232" y="278"/><use href="#bx" x="266" y="278"/></g>');
+  /* lantai */
+  o.push('<rect x="0" y="470" width="720" height="170" fill="url(#lgF)"/><line x1="0" y1="470" x2="720" y2="470" stroke="#3B82F6" stroke-width="2" opacity=".5"/>');
+  /* jalur alur proses (garis putus-putus berjalan) */
+  o.push('<path class="lg-route" d="M690 520 H40" stroke="#60A5FA" stroke-width="3" fill="none" opacity=".55"/>');
+  /* conveyor */
+  o.push('<rect x="-10" y="432" width="740" height="12" rx="6" fill="#334155"/><rect x="-10" y="430" width="740" height="4" fill="#64748B"/>');
+  for(x=10;x<720;x+=38)o.push('<circle class="lg-rol" cx="'+x+'" cy="438" r="5" fill="#94A3B8" stroke="#475569" stroke-width="2" stroke-dasharray="4 3"/>');
+  for(x=30;x<720;x+=150)o.push('<rect x="'+x+'" y="444" width="6" height="26" fill="#1E293B"/>');
+  /* kardus berjalan di conveyor */
+  for(i=0;i<6;i++)o.push('<g class="lg-mv" style="animation-delay:-'+(i*1.5)+'s"><use href="#bx" x="0" y="430"/></g>');
+  /* gerbang scan (receiving) */
+  o.push('<rect x="294" y="356" width="6" height="80" fill="#1D4ED8"/><rect x="380" y="356" width="6" height="80" fill="#1D4ED8"/><rect x="294" y="350" width="92" height="12" rx="3" fill="#2563EB"/>'+
+    '<rect class="lg-beam" x="302" y="362" width="76" height="66" fill="#22D3EE" opacity=".12"/><line class="lg-beam" x1="302" y1="400" x2="378" y2="400" stroke="#F43F5E" stroke-width="2"/>'+
+    '<g class="lg-ok"><rect x="312" y="318" width="56" height="24" rx="12" fill="#16A34A"/><path d="M328 330 l6 6 l12 -12" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>');
+  /* forklift putaway */
+  o.push('<g class="lg-fk"><g transform="translate(70,470)">'+
+    '<rect x="-6" y="-112" width="7" height="112" fill="#94A3B8"/>'+
+    '<g class="lg-fork"><rect x="1" y="-14" width="44" height="5" fill="#CBD5E1"/><g class="lg-pal"><rect x="3" y="-20" width="58" height="6" fill="#7A4E2A"/><use href="#bx" x="16" y="-20"/><use href="#bx" x="50" y="-20"/></g></g>'+
+    '<rect x="-62" y="-54" width="58" height="38" rx="6" fill="#F59E0B"/><rect x="-54" y="-92" width="34" height="40" rx="4" fill="none" stroke="#FBBF24" stroke-width="4"/><rect x="-74" y="-40" width="14" height="24" rx="3" fill="#D97706"/>'+
+    '<circle cx="-48" cy="-10" r="11" fill="#1F2937"/><circle cx="-48" cy="-10" r="4" fill="#9CA3AF"/><circle cx="-12" cy="-10" r="9" fill="#1F2937"/><circle cx="-12" cy="-10" r="3" fill="#9CA3AF"/>'+
+    '<circle class="lg-dot" cx="-40" cy="-96" r="4" fill="#F97316"/></g></g>');
+  /* picker dengan scanner di depan rak */
+  o.push('<g transform="translate(455,470)"><g class="lg-pk"><circle cx="0" cy="-78" r="11" fill="#FCD34D"/><rect x="-11" y="-66" width="22" height="40" rx="8" fill="#2563EB"/><rect x="-9" y="-26" width="7" height="26" fill="#1E3A8A"/><rect x="2" y="-26" width="7" height="26" fill="#1E3A8A"/>'+
+    '<rect x="10" y="-62" width="16" height="6" rx="3" fill="#2563EB"/><rect x="22" y="-70" width="10" height="16" rx="2" fill="#111827"/><path class="lg-beam" d="M32 -64 L64 -96 L64 -80Z" fill="#F43F5E"/></g></g>');
+  /* truk (inbound datang / outbound keluar) */
+  o.push('<g class="lg-tr"><g transform="translate(518,470)">'+
+    '<rect x="0" y="-104" width="150" height="86" rx="6" fill="#E2E8F0"/><rect x="0" y="-104" width="150" height="14" rx="6" fill="#2563EB"/><text x="75" y="-52" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#1D4ED8" letter-spacing="2">VERTICAL</text>'+
+    '<rect x="150" y="-74" width="46" height="56" rx="8" fill="#2563EB"/><rect x="160" y="-66" width="26" height="20" rx="3" fill="#BFDBFE"/>'+
+    '<circle cx="34" cy="-14" r="14" fill="#1F2937"/><circle cx="34" cy="-14" r="5" fill="#9CA3AF"/><circle cx="170" cy="-14" r="14" fill="#1F2937"/><circle cx="170" cy="-14" r="5" fill="#9CA3AF"/></g></g>');
+  /* label alur */
+  var L=[[120,404,'Putaway'],[340,286,'Receiving'],[455,368,'Picking'],[615,330,'Inbound / Outbound']];
+  L.forEach(function(l){o.push('<g transform="translate('+l[0]+','+l[1]+')"><rect x="'+(-l[2].length*4.6-12)+'" y="-14" width="'+(l[2].length*9.2+24)+'" height="26" rx="13" fill="#0F2557" stroke="#3B82F6" stroke-width="1"/><text x="0" y="4" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#BFDBFE">'+l[2]+'</text></g>');});
+  o.push('</g><rect y="400" width="720" height="240" fill="#0A1838"/></svg>');return o.join('');
 }
 try{document.getElementById('lgArt').innerHTML=loginArt();}catch(e){}
 </script>
@@ -827,5 +872,5 @@ try{document.getElementById('lgArt').innerHTML=loginArt();}catch(e){}
 <div id="cam" class="hide"><video id="cv" playsinline muted autoplay></video><div id="reader" class="hide"></div><div class="fr"></div>
   <div class="ct" id="ct">Arahkan barcode ke kotak</div><div class="last hide" id="cLast"></div>
   <div class="cb"><button class="btn sm" id="cTorch" style="display:none">🔦</button><button class="btn sm" id="cZoom" style="display:none">🔍 2x</button><button class="btn sm pri" id="cClose">Selesai</button></div></div>
-<script src="app.js?v=1.9.16"></script>
+<script src="app.js?v=1.9.17"></script>
 </body></html>
