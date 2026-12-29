@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.14';
+var APP_VER = '1.9.15';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -1414,6 +1414,7 @@ function lkFotoKirim(foto){
         var lain = (r.kandidat || []).filter(function(k){ return k.sku !== r.sku; });
         if (lain.length) x += '<div class="sec">Kandidat lain</div>' + lain.map(function(k){ var s0 = I.S[up(k.sku)] || k; return '<div class="it">' + thumb(s0.img) + '<div class="info"><div class="sk">' + esc(k.sku) + '</div><div class="jd">' + esc(k.nama || '') + '</div><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + rakH(k.rak) + '</div></div></div>'; }).join('');
         if (!o && !lain.length) x += '<div class="note warn small">Coba klien lain di chip paling atas, atau foto ulang dengan tulisan kemasan yang jelas.</div>';
+        if (r.skip_gtin) x += '<div class="small muted" style="margin-top:6px">ℹ ' + r.skip_gtin + ' SKU yang GTIN-nya sudah terdaftar tidak ditampilkan – barang seperti itu cukup di-scan barcodenya.</div>';
         LK.fotoH = x + '<button class="btn" style="width:100%;justify-content:center;margin:8px 0 4px" onclick="LK.fotoH=\'\';$(\'lkFotoBox\').innerHTML=\'\'">Tutup hasil foto</button>';
         box = $('lkFotoBox') || box; box.innerHTML = LK.fotoH;
       }).catch(function(e){ box.innerHTML = '<div class="note warn">' + esc(/fetch/i.test(e.message) ? 'Tidak ada koneksi / server AI belum siap.' : e.message) + '</div>'; });
