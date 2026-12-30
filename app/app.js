@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.25';
+var APP_VER = '1.9.26';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -100,7 +100,16 @@ function rpc(fn, body){
       return j; });
   }, function(){ clearTimeout(tm); var e = new Error('Tidak ada sinyal'); e.code = 'NET'; throw e; });
 }
-function call(fn, body){ return rpc(fn, Object.assign({ p_token: S.token }, body || {})).catch(function(e){ if (e.code === 'SESI_HABIS') { toast('Sesi habis, login ulang.'); logout(true); } throw e; }); }
+function call(fn, body){ return rpc(fn, Object.assign({ p_token: S.token }, body || {})).catch(function(e){ if (e.code === 'SESI_HABIS') { toast('Sesi habis, login ulang.'); logout(true); } else if (e.code === 'HTTP' && fn !== 'log_err') logErr('Server ' + fn + ': ' + e.message, ''); throw e; }); }
+/* Kesehatan sistem: kirim error aplikasi ke Supabase (dibatasi supaya tidak banjir) */
+var _errSeen = {}, _errN = 0;
+function logErr(msg, ctx){ try {
+  msg = String(msg || '').slice(0, 400); if (!msg || !S.token || _errN >= 20) return;
+  var now = Date.now(); if (_errSeen[msg] && now - _errSeen[msg] < 60000) return; _errSeen[msg] = now; _errN++;
+  rpc('log_err', { p_token: S.token, p_src: 'apk', p_msg: msg, p_ctx: String(ctx || '').slice(0, 1200) + ' | v' + APP_VER + ' | ' + (location.hash || ''), p_ua: navigator.userAgent.slice(0, 200) }).catch(function(){});
+} catch (x) {} }
+window.addEventListener('error', function(ev){ logErr((ev.message || 'Error') , (ev.filename || '').split('/').pop() + ':' + ev.lineno + ':' + ev.colno + ' ' + ((ev.error && ev.error.stack) || '').slice(0, 800)); });
+window.addEventListener('unhandledrejection', function(ev){ var r = ev.reason || {}; if (r.code === 'NET' || r.code === 'SESI_HABIS') return; logErr('Promise: ' + (r.message || String(r)), (r.stack || '').slice(0, 800)); });
 /* simpan: kalau sinyal hilang → masuk antrean HP, dikirim otomatis */
 var SIBUK_RE = /sibuk|timed? ?out|timeout|terlalu banyak|coba lagi|503|502|504/i;
 function kirim(fn, body, label){
