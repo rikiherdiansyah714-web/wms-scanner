@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.19';
+var APP_VER = '1.9.20';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -434,7 +434,8 @@ function ibList(){
     }
     var ok = lDone(l), d = l.rec - l.q, s = ok ? (d === 0 ? 'Match' : d > 0 ? 'Over' : 'Short') : '';
     return '<div class="it' + (ok ? ' s-' + s : '') + '" onclick="rcvOpen(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'belum ada palet') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
-      '<div class="jd">' + (l.gtin ? 'GTIN ' + esc(l.gtin) : '<span class="tag t-warn">GTIN belum ada</span>') + (l.ed ? ' · ED ' + esc(l.ed) : '') + '</div><div style="margin-top:3px">' + tg + '</div></div>' +
+      '<div class="jd">' + (l.gtin ? 'GTIN ' + esc(l.gtin) : '<span class="tag t-warn">GTIN belum ada</span>') + (l.ed ? ' · ED ' + esc(l.ed) : '') + '</div><div style="margin-top:3px">' + tg + '</div>' +
+      '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();rcvFotoBuka(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
       '<div class="qb"><div class="l">' + (ok ? 'Good / PO' : 'Qty PO') + '</div><div class="v">' + (ok ? fmt(l.good) + '<span style="font-size:13px;color:var(--ink3)"> / ' + fmt(l.q) + '</span>' : fmt(l.q)) + '</div>' +
       (ok ? '<span class="tag ' + (s === 'Match' ? 't-ok' : s === 'Over' ? 't-warn' : 't-bad') + '">' + (s === 'Match' ? 'Sesuai' : s === 'Over' ? 'Lebih ' + d : 'Kurang ' + (-d)) + '</span>' : '<span class="tag t-gray">Belum</span>') + (l.dmg ? '<div style="margin-top:3px"><span class="tag t-bad">Damage ' + l.dmg + '</span></div>' : '') + '</div></div>';
   }).join('') + '</div>' : '<div class="card empty">Tidak ada SKU.</div>';
@@ -1713,6 +1714,7 @@ function edgeFn(nm, body){
   return fetch(SUPA_URL + '/functions/v1/' + nm, { method: 'POST', headers: h, body: JSON.stringify(body) }).then(function(r){ return r.json(); })
     .then(function(r){ if (r && r.error) throw new Error(r.error); return r; }, function(){ throw new Error('Tidak ada koneksi / server AI belum siap.'); });
 }
+function rcvFotoBuka(id){ rcvOpen(id); setTimeout(function(){ var l = ibLine(id); if (l && $('rFotoOut')) rcvFoto(l); }, 80); }
 function rcvFoto(l){
   S.rcvFoto = null;
   fotoInline('rFotoOut', function(foto){
