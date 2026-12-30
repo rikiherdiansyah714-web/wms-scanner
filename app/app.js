@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.22';
+var APP_VER = '1.9.23';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -390,11 +390,13 @@ function ibRender(){
   if (S.ib.seg === 'grn') return grnRender();
   if (!S.inb) { $('iBody').innerHTML = loading(); return; }
   var put = S.ib.seg === 'put';
-  var bar = '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="iq" placeholder="Scan / ketik No PO, SKU atau GTIN" autocomplete="off" value="' + esc(S.ib.q) + '"></div><button class="scan-btn" id="iScan">' + svg('scan') + '<span>Scan</span></button></div><div id="iHead"></div></div>';
+  var bar = '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="iq" placeholder="Scan / ketik No PO, SKU atau GTIN" autocomplete="off" value="' + esc(S.ib.q) + '"></div><button class="scan-btn" id="iScan">' + svg('scan') + '<span>Scan</span></button></div>' +
+    '<button type="button" class="btn" id="iFoto" style="width:100%;justify-content:center;min-height:44px;margin-top:8px">' + svg('foto') + '<span>Validasi foto barang (AI)</span></button><div id="iFotoOut"></div><div id="iHead"></div></div>';
   $('iBody').innerHTML = bar + '<div id="iList"></div>';
   $('iq').oninput = function(){ S.ib.q = this.value; if (!S.ib.po) ibList(); };
   $('iq').onkeydown = function(e){ if (e.key === 'Enter') ibFind(this.value); };
   $('iScan').onclick = function(){ openCam(ibFind); };
+  $('iFoto').onclick = function(){ ibFotoCari(put); };
   ibList();
 }
 function ibFind(v){
@@ -431,14 +433,12 @@ function ibList(){
     if (put) {
       var sisa = l.good - l.put;
       return '<div class="it ' + (sisa <= 0 ? 's-Match' : l.put ? 's-Over' : '') + '" onclick="putOpen(\'' + jsq(l.id) + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'palet -') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
-        '<div class="jd">' + (l.locs && l.locs.length ? '📍 ' + l.locs.map(function(k){ return esc(k.rak) + ' (' + k.qty + ')'; }).join(', ') : 'belum ada lokasi') + '</div><div style="margin-top:3px">' + tg + '</div>' +
-        '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();putFotoBuka(\'' + jsq(l.id) + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
+        '<div class="jd">' + (l.locs && l.locs.length ? '📍 ' + l.locs.map(function(k){ return esc(k.rak) + ' (' + k.qty + ')'; }).join(', ') : 'belum ada lokasi') + '</div><div style="margin-top:3px">' + tg + '</div></div>' +
         '<div class="qb"><div class="l">Sisa / Good</div><div class="v" style="color:' + (sisa > 0 ? 'var(--warn)' : 'var(--ok)') + '">' + fmt(sisa) + '</div><div class="small muted">dari ' + fmt(l.good) + '</div></div></div>';
     }
     var ok = lDone(l), d = l.rec - l.q, s = ok ? (d === 0 ? 'Match' : d > 0 ? 'Over' : 'Short') : '';
     return '<div class="it' + (ok ? ' s-' + s : '') + '" onclick="rcvOpen(\'' + jsq(l.id) + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'belum ada palet') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
-      '<div class="jd">' + (l.gtin ? 'GTIN ' + esc(l.gtin) : '<span class="tag t-warn">GTIN belum ada</span>') + (l.ed ? ' · ED ' + esc(l.ed) : '') + '</div><div style="margin-top:3px">' + tg + '</div>' +
-      '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();rcvFotoBuka(\'' + jsq(l.id) + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
+      '<div class="jd">' + (l.gtin ? 'GTIN ' + esc(l.gtin) : '<span class="tag t-warn">GTIN belum ada</span>') + (l.ed ? ' · ED ' + esc(l.ed) : '') + '</div><div style="margin-top:3px">' + tg + '</div></div>' +
       '<div class="qb"><div class="l">' + (ok ? 'Good / PO' : 'Qty PO') + '</div><div class="v">' + (ok ? fmt(l.good) + '<span style="font-size:13px;color:var(--ink3)"> / ' + fmt(l.q) + '</span>' : fmt(l.q)) + '</div>' +
       (ok ? '<span class="tag ' + (s === 'Match' ? 't-ok' : s === 'Over' ? 't-warn' : 't-bad') + '">' + (s === 'Match' ? 'Sesuai' : s === 'Over' ? 'Lebih ' + d : 'Kurang ' + (-d)) + '</span>' : '<span class="tag t-gray">Belum</span>') + (l.dmg ? '<div style="margin-top:3px"><span class="tag t-bad">Damage ' + l.dmg + '</span></div>' : '') + '</div></div>';
   }).join('') + '</div>' : '<div class="card empty">Tidak ada SKU.</div>';
@@ -1727,6 +1727,12 @@ function rcvFoto(l){
     o.innerHTML = '<div class="card">' + loading('AI mencocokkan foto dengan ' + esc(l.sku) + '… (±10–20 detik)') + '</div>';
     edgeFn('lok-foto', { token: S.token, mode: 'cek', sku: l.sku, nama: l.nama || '', img: l.img || '', gtin: l.gtin || '', foto: foto }).then(function(r){
       o = $('rFotoOut'); if (!o) return;
+      rcvFotoHasil(l, foto, r);
+    }).catch(function(e){ o = $('rFotoOut'); if (o) o.innerHTML = '<div class="note warn">' + esc(e.message) + ' <button type="button" class="btn sm" onclick="rcvFoto(ibLine(\'' + jsq(l.id) + '\'))">Coba lagi</button></div>'; });
+  });
+}
+function rcvFotoHasil(l, foto, r){
+      var o = $('rFotoOut'); if (!o) return;
       S.rcvFoto = { id: l.id, cocok: !!r.cocok, yakin: r.yakin };
       var tb = r.terbaca || {}, ok = r.cocok && r.yakin >= 60;
       if (ok) scanFb('ok', 'sesuai'); else scanFb('err', 'tidak sesuai');
@@ -1734,8 +1740,43 @@ function rcvFoto(l){
         '<div style="min-width:0"><div style="font-weight:800;color:' + (ok ? '#16a34a' : '#dc2626') + '">' + (ok ? '✔ Barang SESUAI SKU' : r.cocok ? '⚠ Mungkin sesuai – AI kurang yakin' : '✕ Barang TIDAK SESUAI SKU') + '</div><div class="small muted">Keyakinan AI ' + (r.yakin || 0) + '%' + (r.ref ? '' : ' · gambar SKU belum ada, dicocokkan dari nama') + '</div></div></div>' +
         (r.beda ? '<div class="small" style="margin-top:8px;color:#b91c1c"><b>Beda:</b> ' + esc(r.beda) + '</div>' : '') +
         '<div class="small muted" style="margin-top:6px">Terbaca: ' + esc([tb.merek, tb.nama, tb.varian, tb.ukuran].filter(Boolean).join(' · ') || '-') + (tb.barcode ? ' · barcode ' + esc(tb.barcode) : '') + (r.alasan ? ' — ' + esc(r.alasan) : '') + '</div>' +
-        '<button type="button" class="btn sm" style="margin-top:8px" onclick="rcvFoto(ibLine(\'' + esc(l.id) + '\'))">📸 Foto ulang</button></div>';
-    }).catch(function(e){ o = $('rFotoOut'); if (o) o.innerHTML = '<div class="note warn">' + esc(e.message) + ' <button type="button" class="btn sm" onclick="rcvFoto(ibLine(\'' + esc(l.id) + '\'))">Coba lagi</button></div>'; });
+        '<button type="button" class="btn sm" style="margin-top:8px" onclick="rcvFoto(ibLine(\'' + jsq(l.id) + '\'))">📸 Foto ulang</button></div>';
+}
+/* Validasi foto dari tombol di bawah Scan: foto dulu, AI cocokkan ke SKU di PO yang dibuka, lalu buka SKU yang cocok */
+function ibFotoCari(put){
+  var po = S.ib.po;
+  if (!po) { toast('Pilih / scan PO dulu, lalu tekan Validasi foto', 3500); return; }
+  var L = ibLines(po).filter(function(l){ return put ? l.good > l.put : !lDone(l); });
+  if (!L.length) L = ibLines(po);
+  if (!L.length) { toast('PO ini tidak punya SKU'); return; }
+  var box = $('iFotoOut');
+  fotoInline('iFotoOut', function(foto){
+    box = $('iFotoOut'); if (!box) return;
+    var C = L.slice(0, 12), hasil = [], i = 0, jalan = 0, selesai = 0;
+    box.innerHTML = '<div class="card" style="margin-top:8px">' + loading('AI mencocokkan foto dengan ' + C.length + ' SKU di PO ' + esc(po) + '… <span id="iFotoN">0/' + C.length + '</span>') + '</div>';
+    var beres = function(){
+      box = $('iFotoOut'); if (!box) return;
+      hasil.sort(function(a, b){ return (b.r.cocok ? 1 : 0) - (a.r.cocok ? 1 : 0) || (b.r.yakin || 0) - (a.r.yakin || 0); });
+      var top = hasil[0];
+      if (top && top.r.cocok && (top.r.yakin || 0) >= 60) {
+        box.innerHTML = '';
+        if (put) putOpen(top.l.id); else rcvOpen(top.l.id);
+        setTimeout(function(){ rcvFotoHasil(top.l, foto, top.r); }, 60);
+        return;
+      }
+      scanFb('err', 'tidak ketemu');
+      box.innerHTML = '<div class="card" style="margin-top:8px;border:2px solid #ef4444"><div style="display:flex;gap:10px;align-items:center"><img src="' + foto + '" style="width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none"><div><div style="font-weight:800;color:#dc2626">✕ Barang tidak cocok dengan SKU di PO ' + esc(po) + '</div><div class="small muted">Dicek ' + C.length + ' SKU' + (L.length > C.length ? ' (dari ' + L.length + ')' : '') + '. Cek label kemasan atau pilih SKU manual.</div></div></div>' +
+        (hasil.length ? '<div class="small" style="margin-top:8px"><b>Paling mirip:</b></div>' + hasil.slice(0, 3).map(function(h){ return '<div class="small" style="margin-top:4px;cursor:pointer;color:var(--pri)" onclick="' + (put ? 'putOpen' : 'rcvOpen') + '(\'' + jsq(h.l.id) + '\')">' + esc(h.l.sku) + ' · ' + (h.r.yakin || 0) + '%' + (h.r.beda ? ' — ' + esc(h.r.beda) : '') + '</div>'; }).join('') : '') +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn sm" onclick="ibFotoCari(' + (put ? 'true' : 'false') + ')">📸 Foto ulang</button><button type="button" class="btn sm" onclick="$(\'iFotoOut\').innerHTML=\'\'">Tutup</button></div></div>';
+    };
+    var next = function(){
+      if (i >= C.length) { if (!jalan) beres(); return; }
+      var l = C[i++]; jalan++;
+      edgeFn('lok-foto', { token: S.token, mode: 'cek', sku: l.sku, nama: l.nama || '', img: l.img || '', gtin: l.gtin || '', foto: foto })
+        .then(function(r){ hasil.push({ l: l, r: r || {} }); if (r && r.cocok && (r.yakin || 0) >= 85) i = C.length; }, function(){})
+        .then(function(){ jalan--; selesai++; var n = $('iFotoN'); if (n) n.textContent = selesai + '/' + C.length; next(); });
+    };
+    for (var k = 0; k < Math.min(3, C.length); k++) next();
   });
 }
 kindLbl = (function(f){ return function(k){ return k === 'FL_RECOUNT' ? 'Final Lost' : f(k); }; })(kindLbl);
