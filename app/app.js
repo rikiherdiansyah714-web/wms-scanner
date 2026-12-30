@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.34';
+var APP_VER = '1.9.35';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -140,7 +140,14 @@ $('lBtn').onclick = function(){
 };
 $('lPass').onkeydown = function(e){ if (e.key === 'Enter') $('lBtn').click(); };
 function logout(silent){
-  if (!silent && S.queue.length && !confirm(S.queue.length + ' input belum terkirim. Tetap keluar?')) return;
+  // 30/12: Keluar dikunci selama masih ada input yang belum terkirim (antrean offline / sweeping belum disimpan) supaya data tidak hilang
+  var nSw = 0; try { nSw = S.swb && swBufN ? swBufN() : 0; } catch (e) {}
+  if (!silent && (S.queue.length || nSw)) {
+    toast((S.queue.length ? S.queue.length + ' input belum terkirim' : '') + (S.queue.length && nSw ? ' dan ' : '') + (nSw ? nSw + ' pcs sweeping belum disimpan' : '') +
+      '. Tidak bisa keluar sebelum terkirim — pastikan ada sinyal lalu tekan ikon antrean di atas.', 7000);
+    if (S.queue.length && navigator.onLine) flush();
+    return;
+  }
   if (!silent) rpc('wms_logout', { p_token: S.token }).catch(function(){});
   ls('wk_tok', null); S.token = null; showLogin();
 }
@@ -1494,7 +1501,8 @@ setInterval(function(){ syncCek(false); }, 10000);
 /* ---------- pembaruan otomatis: cek version.json (tanpa cache) tiap buka & tiap 2 menit ---------- */
 function cekVersi(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
-    if (!j || !j.v || j.v === APP_VER) return;
+    if (!j || !j.v || j.v === APP_VER) { verBar(null); return; }
+    verBar(j.v);   // 30/12: selalu tampil peringatan versi lama sampai aplikasi diperbarui
     var u0 = String(ls('wk_upd') || '').split('|'); if (u0[0] === j.v && Date.now() - (Number(u0[1]) || 0) < 15 * 60000) return;   // coba lagi tiap 15 menit kalau masih versi lama
     if (S.queue.length || ($('modalRoot').innerHTML) || CM.st || CM.lib || (S.swb && swBufN && swBufN())) return;  // jangan ganggu saat kerja
     ls('wk_upd', j.v + '|' + Date.now()); toast('Memperbarui aplikasi ke versi ' + j.v + '…', 2500);
@@ -1503,6 +1511,23 @@ function cekVersi(){
       .then(function(){ return navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(function(g){ if (g) return g.update(); }) : null; })
       .catch(function(){}).then(function(){ setTimeout(go2, 800); });
   }).catch(function(){});
+}
+function verBar(v){
+  var b = $('verBar');
+  if (!v) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'verBar';
+    b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#dc2626;color:#fff;padding:10px 14px;font-size:13px;font-weight:600;display:flex;gap:10px;align-items:center;box-shadow:0 -4px 16px rgba(0,0,0,.2)';
+    document.body.appendChild(b); }
+  b.innerHTML = '<span style="flex:1">Aplikasi versi lama (v' + esc(APP_VER) + '). Versi terbaru v' + esc(v) + ' — perbarui supaya tidak error.</span><button type="button" id="verGo" style="background:#fff;color:#dc2626;border:0;border-radius:8px;padding:8px 12px;font-weight:800">Perbarui</button>';
+  $('verGo').onclick = verPaksa;
+}
+function verPaksa(){
+  var nSw = 0; try { nSw = S.swb && swBufN ? swBufN() : 0; } catch (e) {}
+  if (S.queue.length || nSw) { toast('Kirim dulu input yang belum terkirim, baru perbarui.', 5000); if (S.queue.length && navigator.onLine) flush(); return; }
+  toast('Memperbarui aplikasi…', 2500);
+  (window.caches ? caches.keys().then(function(k){ return Promise.all(k.map(function(x){ return caches.delete(x); })); }) : Promise.resolve())
+    .then(function(){ return navigator.serviceWorker && navigator.serviceWorker.getRegistrations ? navigator.serviceWorker.getRegistrations().then(function(g){ return Promise.all(g.map(function(r){ return r.unregister(); })); }) : null; })
+    .catch(function(){}).then(function(){ setTimeout(function(){ location.replace('./?v=' + Date.now()); }, 600); });
 }
 cekVersi(); setInterval(function(){ if (!document.hidden) cekVersi(); }, 120000);
 document.addEventListener('visibilitychange', function(){ if (!document.hidden) cekVersi(); });
