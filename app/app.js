@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.30';
+var APP_VER = '1.9.31';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -489,21 +489,21 @@ function rcvOpen(id){
 function done(msg){ closeModal(); if (!snd.t || Date.now() - snd.t > 600) snd('ok'); toast('✔ ' + msg); ls('wk_inb', S.inb); ibRender(); }
 function putOpen(id){
   var l = ibLine(id); if (!l) return;
-  var racks = (l.locs || []).slice(0, 3).map(function(k){ return { rak: k.rak, qty: k.qty }; }); while (racks.length < 3) racks.push({ rak: '', qty: '' });
+  var racks = (l.locs || []).slice(0, 10).map(function(k){ return { rak: k.rak, qty: k.qty }; }); while (racks.length < 10) racks.push({ rak: '', qty: '' });   // 30/12: sampai 10 rak (4–10 di panel lipat)
   if (!(l.locs || []).length && l.good) racks[0].qty = l.good;
   var sug = (l.sug || []).slice(0, 6);
   modal('<div class="small" style="color:var(--pri);font-weight:800">' + esc(l.po) + ' · palet ' + esc(l.palet || '-') + '</div><h3 style="word-break:break-all">' + esc(l.sku) + '</h3><p class="desc">' + esc(l.nama || '') + '</p>' +
     '<div style="display:flex;gap:10px;align-items:center;margin:2px 0 10px">' + thumb(l.img) + '<button type="button" class="btn" style="flex:1;justify-content:center;min-height:46px" onclick="rcvFoto(ibLine(\'' + jsq(l.id) + '\'))">' + svg('foto') + '<span>Validasi foto barang (AI)</span></button></div><div id="rFotoOut"></div>' +
     '<div class="cmp"><div><div class="l">Qty Good</div><div class="v">' + fmt(l.good) + '</div></div><div><div class="l">Putaway</div><div class="v" id="pTot">-</div></div><div><div class="l">Sisa</div><div class="v" id="pSisa">-</div></div></div>' +
-    dedBox(l) + '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
+    dedBox(l) + '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return (k === 4 ? '<details class="rak-more"' + (racks.slice(3).some(function(x){ return x.rak; }) ? ' open' : '') + '><summary class="btn" style="width:100%;justify-content:center;margin:6px 0 10px;list-style:none">＋ Rak tambahan (4–10)</summary>' : '') + '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>' + (k === 10 ? '</details>' : ''); }).join('') +
       (sug.length ? '<div class="sug"><span class="small muted" style="align-self:center">Rak sebelumnya:</span>' + sug.map(function(x){ return '<button type="button" class="btn sm" onclick="putFill(this.textContent)">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
       (sug.indexOf('STAGING INBOUND') < 0 ? '<div class="sug"><button type="button" class="btn sm" onclick="putFill(\'STAGING INBOUND\')">STAGING INBOUND</button></div>' : '') + '<div id="pWarn"></div></div>' +
     '<div class="acts"><button class="btn" onclick="closeModal()">Tutup</button><button class="btn pri" id="pSave" style="flex:1;justify-content:center">Simpan putaway</button></div>',
     function(){
-      S.putCur = l; S.putOk = ''; [1, 2, 3].forEach(function(k){ $('pq' + k).oninput = putPrev; $('pr' + k).onchange = rakCekPut; $('pr' + k).onblur = rakCekPut; }); putPrev(); rakCekPut();
+      S.putCur = l; S.putOk = ''; PUT_N.forEach(function(k){ $('pq' + k).oninput = putPrev; $('pr' + k).onchange = rakCekPut; $('pr' + k).onblur = rakCekPut; }); putPrev(); rakCekPut();
       setTimeout(function(){ if (!$('pr1').value) $('pr1').focus(); }, 120);
       $('pSave').onclick = function(){
-        var rk = [1, 2, 3].map(function(k){ return { rak: rakBersih($('pr' + k).value), qty: $('pq' + k).value.trim() }; }).filter(function(r){ return r.rak || r.qty; });
+        var rk = PUT_N.map(function(k){ return { rak: rakBersih($('pr' + k).value), qty: $('pq' + k).value.trim() }; }).filter(function(r){ return r.rak || r.qty; });
         if (!rk.length) return toast('Isi minimal 1 lokasi rak + qty');
         if (putSum() > l.good) return toast('Total putaway melebihi Qty Good ' + l.good);
         var asing = rakCekPut();
@@ -523,9 +523,10 @@ function dedBox(l){
   return '<div id="pDed" style="margin:6px 0 12px;padding:10px 12px;border:2px solid var(--pri);border-radius:12px"><div class="small" style="font-weight:800;color:var(--pri)">📍 Lokasi dedicated</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">' +
     r.map(function(x){ return '<button type="button" class="btn sm pri" onclick="putFill(\'' + x + '\')">' + esc(x) + '</button>'; }).join('') + '</div><div class="small muted" style="margin-top:4px">Ketuk untuk isi lokasi rak.</div></div>';
 }
-function putSum(){ return [1, 2, 3].reduce(function(s, k){ return s + n($('pq' + k).value); }, 0); }
+var PUT_N = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+function putSum(){ return PUT_N.reduce(function(s, k){ return s + n($('pq' + k).value); }, 0); }
 function putPrev(){ var t = putSum(), s = S.putCur.good - t; $('pTot').textContent = fmt(t); $('pSisa').textContent = fmt(s); $('pSisa').style.color = s === 0 ? 'var(--ok)' : s < 0 ? 'var(--bad)' : 'var(--warn)'; }
-function putFill(rak){ for (var k = 1; k <= 3; k++) { if (!$('pr' + k).value.trim()) { $('pr' + k).value = rak; if (!$('pq' + k).value) $('pq' + k).value = Math.max(0, S.putCur.good - putSum()); putPrev(); rakCekPut(); return; } } $('pr1').value = rak; putPrev(); rakCekPut(); }
+function putFill(rak){ for (var k = 1; k <= 10; k++) { if (!$('pr' + k).value.trim()) { if (k > 3) { var dm = document.querySelector('.rak-more'); if (dm) dm.open = true; } $('pr' + k).value = rak; if (!$('pq' + k).value) $('pq' + k).value = Math.max(0, S.putCur.good - putSum()); putPrev(); rakCekPut(); return; } } $('pr1').value = rak; putPrev(); rakCekPut(); }
 
 /* ---------- cek kode rak (salah ketik) ---------- */
 S.rak = ls('wk_rak') || { at: 0, list: [] }; S.rakIdx = null;
@@ -544,7 +545,7 @@ function rakMirip(x){ var nx = rakNorm(x), out = [];
 function rakCekPut(){
   var w = $('pWarn'); if (!w) return []; if (!S.rak.list.length) { w.innerHTML = ''; return []; }
   var set = rakSet(), asing = [], h = '';
-  [1, 2, 3].forEach(function(k){
+  PUT_N.forEach(function(k){
     var el = $('pr' + k), v = up(el.value); if (!v) { el.style.borderColor = ''; return; }
     var ok = !!set[v]; el.style.borderColor = ok ? 'var(--ok)' : 'var(--bad)';
     if (ok) return; asing.push(v);
