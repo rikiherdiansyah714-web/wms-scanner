@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.32';
+var APP_VER = '1.9.33';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -151,7 +151,7 @@ $('bQ').onclick = function(){ if (swBufN && swBufN() && navigator.onLine) swBufS
 
 /* ---------- navigasi ---------- */
 var TABS = [['home', 'Beranda', 'home'], ['count', 'Counting', 'count'], ['inb', 'Inbound', 'inb'], ['sw', 'Sweeping', 'sw'], ['lok', 'Label', 'lok'], ['ob', 'Instan', 'out'], ['chat', 'Chat', 'chat'], ['akun', 'Akun', 'akun']];
-function tabOk(t){ var m = S.me || {}; return t === 'home' || t === 'akun' || t === 'chat' || (t === 'count' && m.count) || (t === 'inb' && m.inb) || (t === 'sw' && m.sw) || (t === 'lok' && m.lok) || (t === 'ob' && m.ob !== false); }
+function tabOk(t){ var m = S.me || {}; return t === 'home' || t === 'akun' || t === 'chat' || (t === 'count' && m.count) || (t === 'inb' && m.inb) || (t === 'sw' && m.sw) || (t === 'lok' && m.lok) || (t === 'ob' && m.ob !== false) || (t === 'rp' && m.rp); }
 function renderTabs(){
   $('tabs').innerHTML = TABS.filter(function(t){ return tabOk(t[0]); }).map(function(t){ return '<button data-t="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" style="position:relative">' + svg(t[2]) + t[1] + (t[0] === 'chat' && CT.unread ? '<span class="chat-badge" style="top:2px;right:calc(50% - 22px)">' + (CT.tag ? '@' : CT.unread > 9 ? '9+' : CT.unread) + '</span>' : '') + '</button>'; }).join('');
 }
@@ -160,13 +160,93 @@ function setTitle(t, sub){ $('pageTitle').textContent = t; $('pageSub').textCont
 function go(t, fresh){
   if (!tabOk(t)) t = 'home';
   closeCam(); closeModal(); S.tab = t; ls('wk_tab', t); renderTabs(); window.scrollTo(0, 0);
-  chatStop(); clearInterval(OBI.t); ({ ob: pgOb, home: pgHome, count: pgCount, inb: pgInb, sw: pgSw, lok: pgLok, chat: pgChat, akun: pgAkun })[t](fresh);
+  chatStop(); clearInterval(OBI.t); ({ rp: pgRp, ob: pgOb, home: pgHome, count: pgCount, inb: pgInb, sw: pgSw, lok: pgLok, chat: pgChat, akun: pgAkun })[t](fresh);
 }
 function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
   S.queue = ls('wk_queue') || []; qBadge(); net(); S.cnt.mode = ls('wk_cmode') || '';
-  var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, lok: /^(superadmin|supervisor|inventory)$/.test(m.role), spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
+  var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, lok: /^(superadmin|supervisor|inventory)$/.test(m.role), rp: /^(superadmin|supervisor|inventory)$/.test(m.role), spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
   go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false); rakLoad(false);
+}
+
+/* =====================================================================
+   REPLENISHMENT (Isi Rak PF) — storage → rak dedicated PF, Pamelo & Mandom
+   ===================================================================== */
+var RPA = { wh: '', cur: null };
+var RPA_WH = { 'PAMELO VERTICAL JAKARTA': 'Pamelo', 'MANDOM JAKARTA': 'Mandom' };
+function rpaData(){ return ls('wk_rp') || { tugas: [] }; }
+function rpaSimpan(d){ ls('wk_rp', d); }
+function pgRp(fresh){
+  setTitle('Isi Rak PF', 'v' + APP_VER);
+  if (!rpaData().at) $('page').innerHTML = loading();
+  else rpaList();
+  call('rp_app_list').then(function(r){
+    var lama = rpaData(), lok = {};
+    (lama.tugas || []).forEach(function(t){ if (t._lokal) lok[t.id] = t; });           // ambil/taruh yang masih antre di HP
+    var tg = (r.tugas || []).map(function(t){ var l = lok[t.id]; return l ? Object.assign(t, { status: l.status, qty_ambil: l.qty_ambil, _lokal: 1 }) : t; })
+      .filter(function(t){ return !(lok[t.id] && lok[t.id].status === 'SELESAI'); });
+    rpaSimpan({ tugas: tg, stat: r.stat || {}, at: Date.now() });
+    if (S.tab === 'rp' && !RPA.cur) rpaList();
+  }).catch(function(e){ if (S.tab !== 'rp') return; if (rpaData().at) toast('Offline — memakai daftar tugas terakhir di HP'); else $('page').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+}
+function rpaList(){
+  RPA.cur = null; setTitle('Isi Rak PF', 'v' + APP_VER);
+  var d = rpaData(), st = d.stat || {}, all = (d.tugas || []).filter(function(t){ return !RPA.wh || t.wh === RPA.wh; });
+  var bawa = all.filter(function(t){ return t.status === 'DIAMBIL'; }), usul = all.filter(function(t){ return t.status === 'USULAN'; });
+  var row = function(t){ return '<button class="card" style="width:100%;text-align:left;display:block;margin-bottom:8px;cursor:pointer;font:inherit" onclick="rpaBuka(' + t.id + ')">' +
+    '<div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(t.sku) + '</b><b style="font-size:17px">' + fmt(t.status === 'DIAMBIL' ? t.qty_ambil : t.qty) + ' pcs</b></div>' +
+    '<div class="small muted">' + esc(t.judul || '') + '</div>' +
+    '<div class="small" style="margin-top:6px">' + esc(RPA_WH[t.wh] || t.wh) + ' · <b>' + esc(t.rak_asal) + '</b> → <b style="color:var(--pri)">' + esc(t.rak_tujuan) + '</b>' + (t.sumber === 'BULK' ? ' · pemindahan' : '') + (t._lokal ? ' · <span style="color:var(--warn)">antre di HP</span>' : '') + '</div></button>'; };
+  var h = '<div class="cnt-bar"><div class="small muted">Ambil barang dari rak storage, taruh di rak PF dedicated. Hasilnya dibuatkan file impor Pemindahan Barang BigSeller oleh supervisor di web.</div>' +
+    '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' + [['', 'Semua']].concat(Object.keys(RPA_WH).map(function(w){ return [w, RPA_WH[w]]; })).map(function(x){
+      return '<button class="btn sm' + (RPA.wh === x[0] ? ' pri' : '') + '" onclick="RPA.wh=\'' + x[0] + '\';rpaList()">' + esc(x[1]) + '</button>'; }).join('') +
+    '<button class="btn sm" onclick="pgRp(true)">↻</button></div></div>';
+  if (st.STOK_KURANG || st.TANPA_RAK) h += '<div class="note warn small" style="margin-bottom:10px">' + (st.STOK_KURANG ? st.STOK_KURANG + ' SKU stok storage kurang' : '') + (st.STOK_KURANG && st.TANPA_RAK ? ' · ' : '') + (st.TANPA_RAK ? st.TANPA_RAK + ' SKU belum punya rak PF' : '') + ' — dicek supervisor di web.</div>';
+  if (bawa.length) h += '<div class="sec">Sedang dibawa — taruh di rak PF (' + bawa.length + ')</div>' + bawa.map(row).join('');
+  h += '<div class="sec">Perlu diambil (' + usul.length + ')</div>' + (usul.length ? usul.map(row).join('') : '<div class="card empty">Tidak ada tugas isi rak.' + (d.at ? '<div class="small" style="margin-top:6px">Data ' + new Date(d.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + '</div>' : '') + '</div>');
+  $('page').innerHTML = h;
+}
+function rpaCari(id){ return (rpaData().tugas || []).filter(function(t){ return t.id === id; })[0]; }
+function rpaBuka(id){
+  var t = rpaCari(id); if (!t) { rpaList(); return; } RPA.cur = id;
+  var ambil = t.status === 'USULAN';
+  setTitle(ambil ? 'Ambil' : 'Taruh', 'Isi Rak PF');
+  var inp = function(id, lbl, ph, mode){ return '<label class="small" style="font-weight:700;color:var(--ink2);display:block;margin-top:12px">' + lbl + '</label><div class="row2"><input class="txt" id="' + id + '"' + (mode ? ' inputmode="' + mode + '"' : '') + ' placeholder="' + ph + '" autocomplete="off"><button class="btn" id="' + id + 'S">' + svg('scan') + '</button></div>'; };
+  var h = '<button class="btn sm" onclick="rpaList()">← Daftar</button><div class="card" style="margin-top:10px"><b style="font-size:16px">' + esc(t.sku) + '</b><div class="small muted">' + esc(t.judul || '') + (t.gtin ? ' · GTIN ' + esc(t.gtin) : '') + '</div>' +
+    '<div style="display:flex;gap:10px;margin-top:10px"><div style="flex:1" class="card"><div class="small muted">Dari rak storage</div><b>' + esc(t.rak_asal) + '</b></div><div style="flex:1" class="card"><div class="small muted">Ke rak PF</div><b style="color:var(--pri)">' + esc(t.rak_tujuan) + '</b></div></div>' +
+    '<div class="small" style="margin-top:8px">' + esc(RPA_WH[t.wh] || t.wh) + (t.kebutuhan ? ' · kebutuhan order ' + fmt(t.kebutuhan) : '') + '</div></div>';
+  if (ambil) {
+    h += '<div class="card" style="margin-top:10px"><b>1. Ambil dari ' + esc(t.rak_asal) + '</b>' + inp('rpaR', 'Scan label rak asal', 'Scan / ketik rak') + inp('rpaB', 'Scan barang', 'Scan barcode / ketik SKU', '') +
+      '<label class="small" style="font-weight:700;color:var(--ink2);display:block;margin-top:12px">Qty diambil (maks ' + fmt(t.qty) + ')</label><input class="txt" id="rpaQ" inputmode="numeric" value="' + t.qty + '">' +
+      '<button class="btn pri" style="width:100%;margin-top:14px" onclick="rpaAmbil()">Sudah diambil</button></div>';
+  } else {
+    h += '<div class="card" style="margin-top:10px"><b>2. Taruh ' + fmt(t.qty_ambil) + ' pcs di ' + esc(t.rak_tujuan) + '</b>' + inp('rpaT', 'Scan label rak PF tujuan', 'Scan / ketik rak') +
+      '<button class="btn pri" style="width:100%;margin-top:14px" onclick="rpaTaruh()">Sudah ditaruh</button></div>';
+  }
+  $('page').innerHTML = h;
+  [['rpaR', 1], ['rpaB', 0], ['rpaT', 1]].forEach(function(x){ var b = $(x[0] + 'S'); if (b) b.onclick = function(){ openCam(function(c){ $(x[0]).value = x[1] ? rakBersih(c) : c; }); }; });
+}
+function rpaRakSama(a, b){ return rakNorm(rakBersih(a)) === rakNorm(rakBersih(b)); }
+function rpaUbah(id, ub){ var d = rpaData(); d.tugas = (d.tugas || []).map(function(t){ return t.id === id ? Object.assign(t, ub) : t; }).filter(function(t){ return t.status !== 'SELESAI' || t._lokal; }); rpaSimpan(d); }
+function rpaAmbil(){
+  var t = rpaCari(RPA.cur); if (!t) return rpaList();
+  var r = $('rpaR').value.trim(), b = $('rpaB').value.trim(), q = Number($('rpaQ').value);
+  if (!r) { scanFb('err', 'scan rak'); toast('Scan label rak asal dulu.'); return; }
+  if (!rpaRakSama(r, t.rak_asal)) { scanFb('err', 'rak salah'); toast('Rak salah. Ambil dari ' + t.rak_asal, 5000); return; }
+  var bu = up(b); if (!b || (bu !== up(t.sku) && (!t.gtin || bu !== up(t.gtin)))) { scanFb('err', 'barang salah'); toast(b ? 'Barang tidak cocok dengan ' + t.sku : 'Scan barangnya dulu.', 5000); return; }
+  if (!(q > 0) || q > t.qty || q % 1) { toast('Qty harus 1 sampai ' + t.qty); return; }
+  var selesai = function(lokal){ rpaUbah(t.id, { status: 'DIAMBIL', qty_ambil: q, _lokal: lokal ? 1 : 0 }); scanFb('ok', 'diambil'); toast(lokal ? 'Tersimpan di HP, dikirim saat ada sinyal.' : 'Diambil ' + q + ' pcs. Sekarang taruh di ' + t.rak_tujuan, 4000); rpaBuka(t.id); };
+  kirim('rp_app_ambil', { p_id: t.id, p_rak: t.rak_asal, p_qty: q }, 'Ambil ' + t.sku).then(function(){ selesai(false); })
+    .catch(function(e){ if (e.code === 'QUEUED') selesai(true); else toast(e.message, 6000); });
+}
+function rpaTaruh(){
+  var t = rpaCari(RPA.cur); if (!t) return rpaList();
+  var r = $('rpaT').value.trim();
+  if (!r) { scanFb('err', 'scan rak'); toast('Scan label rak PF dulu.'); return; }
+  if (!rpaRakSama(r, t.rak_tujuan)) { scanFb('err', 'rak salah'); toast('Bukan rak dedicated SKU ini. Taruh di ' + t.rak_tujuan, 5000); return; }
+  var selesai = function(lokal){ rpaUbah(t.id, { status: 'SELESAI', _lokal: lokal ? 1 : 0 }); scanFb('ok', 'selesai'); toast(lokal ? 'Tersimpan di HP, dikirim saat ada sinyal.' : 'Selesai: ' + t.sku + ' di ' + t.rak_tujuan, 4000); rpaList(); };
+  kirim('rp_app_taruh', { p_id: t.id, p_rak: t.rak_tujuan, p_qty: t.qty_ambil }, 'Taruh ' + t.sku).then(function(){ selesai(false); })
+    .catch(function(e){ if (e.code === 'QUEUED') selesai(true); else toast(e.message, 6000); });
 }
 
 /* =====================================================================
@@ -201,6 +281,7 @@ function homeRender(){
     cards.push(card('Validasi GRN', 'inb', 'grn', 'linear-gradient(135deg,#db2777,#9333ea)', fmt(h.grn.open) + kecil('tugas'), fmt(h.grn.sku) + ' SKU belum dihitung', 'grn'));
   }
   if (/^(superadmin|supervisor|inventory)$/.test(m.role)) cards.push(card('Label lokasi', 'lok', 'lok', 'linear-gradient(135deg,#0891b2,#4f46e5)', 'Tempel', 'scan QR rak + cek barang'));
+  if (m.rp) { var rpn = (ls('wk_rp') || {}).tugas || []; cards.push(card('Isi Rak PF', 'rp', 'sw', 'linear-gradient(135deg,#7c3aed,#0891b2)', fmt(rpn.length) + kecil('tugas'), 'replenishment storage → PF', '', '', rpn.length ? 'warn' : '')); }
   cards.push(card('Instan', 'ob', 'out', 'linear-gradient(135deg,#ef4444,#f59e0b)', 'Cek', 'kode pickup · sudah cetak?'));
   if (m.sw) cards.push(card('Sweeping', 'sw', 'sw', 'linear-gradient(135deg,#16a34a,#0d9488)', fmt(h.sw.aktif) + kecil('sesi aktif'), 'scan rak A–Z'));
   var gagal = h.gagal || [];
