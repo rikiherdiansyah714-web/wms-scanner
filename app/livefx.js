@@ -118,6 +118,58 @@
     }
   }
 
+
+  /* HERO / banner dashboard: lampu berdenyut, label kardus "di-scan", forklift jalan, sinar scan, tombol berdenyut */
+  function fxHero(sec) {
+    if (sec.__fx) return; sec.__fx = 1;
+    var art = sec.querySelector('.hero-art svg') || sec.querySelector('svg');
+    [].forEach.call(sec.children, function (c, i) {
+      if (c.classList.contains('hero-art') || /absolute/.test(css(c, 'position')) && !c.querySelector('button,a,h1,h2,b,strong,span')) return;
+      c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 800, delay: 100 + i * 90, easing: EASE, fill: 'backwards' });
+    });
+    [].forEach.call(sec.querySelectorAll('button,a.btn,.btn'), function (b) {
+      b.animate([{ boxShadow: '0 0 0 0 rgba(245,158,11,.55)' }, { boxShadow: '0 0 0 12px rgba(245,158,11,0)' }], { duration: 1800, delay: 1200, iterations: Infinity, easing: 'ease-out' });
+    });
+    [].forEach.call(sec.querySelectorAll('span'), function (sp) {
+      if (/245, 158, 11|F59E0B/i.test(css(sp, 'color')) || /F59E0B/i.test(sp.getAttribute('style') || ''))
+        sp.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.35) drop-shadow(0 0 10px rgba(245,158,11,.55))' }, { filter: 'brightness(1)' }], { duration: 2800, delay: 900, iterations: Infinity, easing: 'ease-in-out' });
+    });
+    if (!art) return;
+    var kids = [].slice.call(art.children), V = vbox(art);
+    /* lampu & sinar lampu */
+    kids.forEach(function (el, i) {
+      var op = parseFloat(el.getAttribute('opacity') || '1'), f = (el.getAttribute('fill') || '').toUpperCase();
+      if (el.tagName === 'polygon' && op < 0.25) el.animate([{ opacity: op }, { opacity: Math.min(0.3, op * 2.6) }, { opacity: op * 0.6 }, { opacity: op }], { duration: 3200 + (i % 3) * 500, delay: (i % 5) * 350, iterations: Infinity, easing: 'ease-in-out' });
+      if (el.tagName === 'circle' && /FEF3C7|FDE68A|FFF7|FFFBEB/.test(f)) {
+        el.style.transformBox = 'fill-box'; el.style.transformOrigin = '50% 50%';
+        el.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0.55, transform: 'scale(.8)' }, { opacity: 1, transform: 'scale(1.15)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 2600, delay: (i % 4) * 400, iterations: Infinity, easing: 'ease-in-out' });
+      }
+    });
+    /* label putih di kardus berkedip seperti sedang di-scan, bergantian */
+    var lbl = kids.filter(function (el) { return el.tagName === 'rect' && /^#?FFF(FFF)?$/i.test(el.getAttribute('fill') || '') && (parseFloat(el.getAttribute('width')) || 99) < 40; });
+    lbl.forEach(function (el, k) {
+      el.animate([{ fill: '#ffffff' }, { fill: '#ffffff', offset: 0.88 }, { fill: '#34d399', offset: 0.92 }, { fill: '#ffffff' }], { duration: 900 * Math.max(4, lbl.length) / 2, delay: k * 450, iterations: Infinity });
+    });
+    /* forklift (elemen setelah garis lantai terakhir) maju-mundur */
+    var lastFloor = -1;
+    kids.forEach(function (el, i) { if (el.tagName === 'line' && i > kids.length * 0.6) lastFloor = i; });
+    if (lastFloor > 0 && lastFloor < kids.length - 2 && !art.querySelector('.belt,.route,.scan')) {
+      var g = document.createElementNS(NS, 'g');
+      art.insertBefore(g, kids[lastFloor + 1]);
+      kids.slice(lastFloor + 1).forEach(function (el) { g.appendChild(el); });
+      g.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-' + Math.round(V.w * 0.09) + 'px)' }, { transform: 'translateX(0)' }, { transform: 'translateX(' + Math.round(V.w * 0.05) + 'px)' }, { transform: 'translateX(0)' }],
+        { duration: 9000, delay: 600, iterations: Infinity, easing: 'ease-in-out' });
+    }
+    /* sinar scan menyapu rak */
+    var id = 'lfh' + (++UID), defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML = '<linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#60a5fa" stop-opacity="0"/><stop offset=".5" stop-color="#93c5fd" stop-opacity=".22"/><stop offset="1" stop-color="#60a5fa" stop-opacity="0"/></linearGradient>';
+    var sw = document.createElementNS(NS, 'rect'), w = V.w * 0.12;
+    sw.setAttribute('x', V.x - w); sw.setAttribute('y', V.y); sw.setAttribute('width', w); sw.setAttribute('height', V.h * 0.8);
+    sw.setAttribute('fill', 'url(#' + id + ')'); sw.style.pointerEvents = 'none';
+    art.appendChild(defs); art.appendChild(sw);
+    sw.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (V.w + w) + 'px)' }], { duration: 5200, delay: 1500, iterations: Infinity, easing: 'ease-in-out' });
+  }
+
   /* angka KPI menghitung naik */
   function parseNum(s) {
     var m = /^(-?)([\d.]+)(,(\d+))?\s*(%)?$/.exec(s); if (!m) return null;
@@ -157,6 +209,7 @@
     T = 0;
     var root = document.getElementById('page') || document.body;
     [].forEach.call(document.querySelectorAll('svg'), function (s) { try { if (isChart(s)) fxChart(s); } catch (e) {} });
+    [].forEach.call(document.querySelectorAll('section.hero,.hero'), function (h) { try { fxHero(h); } catch (e) {} });
     try { fxNums(root); } catch (e) {}
   }
   function kick() { if (!T) T = setTimeout(function () { requestAnimationFrame(run); }, 60); }
