@@ -108,11 +108,12 @@
     /* LIVE: sapuan cahaya di grafik besar */
     if (svg.getBoundingClientRect().height >= 110 && (bars.length >= 3 || lines.length)) {
       var id = 'lfx' + (++UID), defs = document.createElementNS(NS, 'defs');
-      defs.innerHTML = '<linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#818cf8" stop-opacity="0"/><stop offset=".5" stop-color="#818cf8" stop-opacity=".13"/><stop offset="1" stop-color="#818cf8" stop-opacity="0"/></linearGradient>';
+      defs.innerHTML = '<linearGradient id="' + id + '" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#818cf8" stop-opacity="0"/><stop offset=".5" stop-color="#818cf8" stop-opacity=".13"/><stop offset="1" stop-color="#818cf8" stop-opacity="0"/></linearGradient><clipPath id="' + id + 'c"><rect x="' + V.x + '" y="' + V.y + '" width="' + V.w + '" height="' + V.h + '"/></clipPath>';
       var sw = document.createElementNS(NS, 'rect'), w = V.w * 0.14;
       sw.setAttribute('x', V.x - w); sw.setAttribute('y', V.y); sw.setAttribute('width', w); sw.setAttribute('height', V.h);
       sw.setAttribute('fill', 'url(#' + id + ')'); sw.style.pointerEvents = 'none';
-      svg.appendChild(defs); svg.appendChild(sw);
+      var sg = document.createElementNS(NS, 'g'); sg.setAttribute('clip-path', 'url(#' + id + 'c)'); sg.style.pointerEvents = 'none'; sg.appendChild(sw);
+      svg.appendChild(defs); svg.appendChild(sg);
       sw.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (V.w + w) + 'px)' }], { duration: 4200, delay: 1800, iterations: Infinity, easing: 'ease-in-out' });
     }
   }

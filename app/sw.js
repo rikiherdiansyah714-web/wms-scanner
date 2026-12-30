@@ -2,7 +2,7 @@
    Tampilan aplikasi disimpan di HP supaya cepat dibuka & tetap jalan saat offline.
    Data (Supabase) TIDAK pernah disimpan di sini; hasil hitung offline diantre oleh aplikasi sendiri. */
 var V = 'wmskapuk-v1925';
-var SHELL = ['./', './index.html', './dv.js?v=1.9.27', './app.js?v=1.9.27', './livefx.js?v=1.9.27', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var SHELL = ['./', './index.html', './dv.js?v=1.9.28', './app.js?v=1.9.28', './livefx.js?v=1.9.28', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 var LIB = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
 
 self.addEventListener('install', function (e) {
