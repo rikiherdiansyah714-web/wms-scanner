@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.31';
+var APP_VER = '1.9.32';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -532,7 +532,7 @@ function putFill(rak){ for (var k = 1; k <= 10; k++) { if (!$('pr' + k).value.tr
 S.rak = ls('wk_rak') || { at: 0, list: [] }; S.rakIdx = null;
 function rakLoad(force){
   if (!S.token || (!force && Date.now() - (S.rak.at || 0) < 6 * 3600e3 && S.rak.list.length)) return Promise.resolve();
-  return call('rak_list').then(function(L){ S.rak = { at: Date.now(), list: L || [] }; S.rakIdx = null; ls('wk_rak', S.rak); }).catch(function(){});
+  return call('rak_list').then(function(L){ S.rak = { at: Date.now(), list: Array.isArray(L) ? L : [] }; S.rakIdx = null; ls('wk_rak', S.rak); }).catch(function(){});
 }
 function rakSet(){ if (!S.rakIdx) { S.rakIdx = {}; S.rak.list.forEach(function(r){ S.rakIdx[r] = 1; }); } return S.rakIdx; }
 function rakNorm(x){ return up(x).replace(/[\s\-_.\/]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2'); }
@@ -850,7 +850,15 @@ function swQty(k){ var v = prompt('Qty ' + k, S.sx.items[k]); if (v === null) re
    Alur: scan LOKASI → scan barang (1 scan = +1 pasang) → scan lokasi berikutnya (lokasi sebelumnya otomatis disimpan). */
 var PDA = { on: false, rak: '', last: '', lastRak: false, buf: '', t: null, at: 0, log: [] };
 PDA.pre = ls('wk_pda_pre') || [];   // awalan kode lokasi yang ditandai manual ("Jadikan lokasi")
-function pdaIsRak(c){ if (swIsRak(c)) return true; for (var i = 0; i < PDA.pre.length; i++) { if (c.indexOf(PDA.pre[i]) === 0) return true; } return false; }
+function pdaIsRak(c){ PDA.via = ''; if (swIsRak(c)) return true; for (var i = 0; i < PDA.pre.length; i++) { if (c.indexOf(PDA.pre[i]) === 0) { PDA.via = PDA.pre[i]; return true; } } return false; }
+/** 30/12: kode barang terlanjur dianggap LOKASI karena awalannya pernah ditandai "Ini lokasi" → hapus awalan itu & jadikan barang di lokasi sebelumnya. */
+function pdaJadiBarang(){
+  var c = PDA.rak, pre = PDA.rakVia, lama = PDA.rakLama; if (!c || !pre) return;
+  PDA.pre = PDA.pre.filter(function(x){ return x !== pre; }); ls('wk_pda_pre', PDA.pre);
+  PDA.rak = lama || ''; PDA.rakVia = ''; PDA.last = ''; PDA.lastRak = false;
+  toast('Awalan "' + pre + '" tidak lagi dianggap lokasi' + (PDA.rak ? '. ' + c + ' dihitung sebagai barang di ' + PDA.rak : '. Scan label LOKASI dulu'), 4000);
+  if (PDA.rak) pdaHit(c); else pdaRender();
+}
 function pdaStart(){
   if (!S.sx.sesi) return toast('Pilih sesi dulu.');
   if (S.swb.sesi !== S.sx.sesi) { if (swBufN() && !confirm('Ada scan sesi lain yang belum disimpan. Buang?')) return; S.swb = { sesi: S.sx.sesi, raks: {}, log: [] }; ls('wk_swb', S.swb); }
@@ -861,7 +869,7 @@ function pdaHit(code){
   var c = up(String(code || '').trim()); if (!c || !PDA.on || S.tab !== 'sw') return;
   if (pdaIsRak(c)) {
     if (c === PDA.rak) { snd('half'); return; }
-    var lama = PDA.rak; PDA.rak = c; PDA.last = c; PDA.lastRak = true; snd('ok');
+    var lama = PDA.rak; PDA.rakLama = lama; PDA.rakVia = PDA.via; PDA.rak = c; PDA.last = c; PDA.lastRak = true; snd('ok');
     toast('Lokasi ' + c, 1500);
     if (lama && S.swb.raks[lama] && Object.keys(S.swb.raks[lama]).length) swBufSimpan(null); else pdaRender();
     return;
@@ -882,6 +890,7 @@ function pdaJadiLokasi(){
   var c = PDA.last; if (!c || PDA.lastRak) return;
   if (PDA.rak) { var x = S.swb.raks[PDA.rak]; if (x && x[c]) { x[c]--; if (!x[c]) delete x[c]; } PDA.log = PDA.log.filter(function(l){ return l[1] !== c; }); }
   var m = c.match(/^[A-Z]+[-_ ]?/); var p = m ? m[0] : c;
+  if (!confirm('Semua kode berawalan "' + p + '" akan dianggap LOKASI (bukan barang). Lanjut?')) return;
   if (PDA.pre.indexOf(p) < 0) { PDA.pre.push(p); ls('wk_pda_pre', PDA.pre); }
   toast('Kode berawalan "' + p + '" sekarang dianggap LOKASI', 3500);
   PDA.last = ''; pdaHit(c);
@@ -899,6 +908,7 @@ function pdaRender(warn){
       '<div class="small" style="margin-top:4px">' + (PDA.rak ? 'Scan tiap pasang sepatu (1 scan = +1). Pindah lokasi: scan label lokasi berikutnya.' : 'Tekan tombol scan di PDA, arahkan ke label lokasi.') + '</div>' +
       (PDA.rak ? '<div style="font-size:34px;font-weight:900;margin-top:6px">' + fmt(tot) + ' <span style="font-size:14px;font-weight:700">pasang · ' + ks.length + ' SKU</span></div>' : '') + '</div>' +
     (warn ? '<div class="note warn" style="margin-top:10px">' + esc(warn) + '</div>' : '') +
+    (PDA.rak && PDA.rakVia ? '<div class="note warn small" style="margin-top:10px">Kode <b>' + esc(PDA.rak) + '</b> dianggap LOKASI karena awalan <b>' + esc(PDA.rakVia) + '</b> pernah ditandai "Ini lokasi". Kalau ini barang (sepatu), ketuk tombol di bawah.<div style="margin-top:8px"><button class="btn sm pri" id="pdaBrg">Ini barang, bukan lokasi</button></div></div>' : '') +
     (PDA.last && !PDA.lastRak ? '<div class="small" style="margin-top:10px;display:flex;gap:8px;align-items:center"><span style="flex:1;min-width:0;word-break:break-all">Scan terakhir: <b>' + esc(PDA.last) + '</b></span><button class="btn sm" id="pdaJadi">Ini lokasi</button></div>' : '') +
     '<div class="cnt-top" style="margin-top:10px"><div class="search">' + svg('search') + '<input id="pdaIn" placeholder="Scan / ketik kode lalu Enter" autocomplete="off" style="text-transform:uppercase"></div></div>' +
     '<div class="prog-line"><span>' + R.length + ' lokasi menunggu simpan</span><span>' + fmt(swBufN()) + ' pasang</span></div></div>' +
@@ -906,6 +916,7 @@ function pdaRender(warn){
   $('pdaDone').onclick = pdaStop;
   $('pdaUndo').onclick = pdaUndo;
   if ($('pdaJadi')) $('pdaJadi').onclick = pdaJadiLokasi;
+  if ($('pdaBrg')) $('pdaBrg').onclick = pdaJadiBarang;
   var inp = $('pdaIn');
   inp.onkeydown = function(e){ if (e.key === 'Enter') { e.preventDefault(); var v = this.value; this.value = ''; pdaHit(v); } };
   inp.setAttribute('inputmode', 'none');   // keyboard layar tidak muncul; scanner PDA tetap bisa mengetik
