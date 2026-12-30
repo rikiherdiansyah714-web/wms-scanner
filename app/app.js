@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.26';
+var APP_VER = '1.9.27';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -562,11 +562,11 @@ function grnRender(){
   var T = (S.grn && S.grn.tasks) || [], L = (S.grn && S.grn.lines) || [];
   if (!S.grn) { $('iBody').innerHTML = loading(); return; }
   if (!S.gr.cur) {
-    $('iBody').innerHTML = '<div class="prog-line" style="margin:0 2px 10px"><span>Tugas GRN yang masih Open</span><span>' + T.length + ' tugas</span></div>' + (T.length ? '<div class="items">' + T.map(function(t){
+    $('iBody').innerHTML = grnUpHtml() + '<div class="prog-line" style="margin:0 2px 10px"><span>Tugas GRN yang masih Open</span><span>' + T.length + ' tugas</span></div>' + (T.length ? '<div class="items">' + T.map(function(t){
       var p = t.n ? Math.round(t.dicek / t.n * 100) : 0;
       return '<div class="it" onclick="S.gr.cur=\'' + jsq(t.gr_no) + '\';grnRender()"><div class="info"><div class="rk">' + esc(t.gr_date || '') + (t.po_no ? ' · ' + esc(t.po_no) : '') + '</div><div class="sk">' + esc(t.gr_no) + '</div><div class="jd">' + esc(t.supplier || t.catatan || '-') + '</div>' +
         '<div class="bar"><div style="width:' + p + '%"></div></div><div class="jd">Dicek ' + t.dicek + '/' + t.n + ' SKU · <span style="color:var(--ok)">OK ' + t.ok + '</span>' + (t.kurang ? ' · <span style="color:var(--bad)">kurang ' + t.kurang + '</span>' : '') + (t.lebih ? ' · <span style="color:var(--warn)">lebih ' + t.lebih + '</span>' : '') + '</div></div>' +
-        '<div class="qb"><div class="l">Fisik / GRN</div><div class="v" style="font-size:17px">' + fmt(t.tot_fis) + '</div><div class="small muted">/ ' + fmt(t.tot_rec) + '</div></div></div>'; }).join('') + '</div>' : '<div class="card empty">Tidak ada tugas Validasi GRN yang Open.<div class="small" style="margin-top:6px">Tugas baru dibuat dari web (upload foto / PDF GRN).</div></div>');
+        '<div class="qb"><div class="l">Fisik / GRN</div><div class="v" style="font-size:17px">' + fmt(t.tot_fis) + '</div><div class="small muted">/ ' + fmt(t.tot_rec) + '</div></div></div>'; }).join('') + '</div>' : '<div class="card empty">Tidak ada tugas Validasi GRN yang Open.<div class="small" style="margin-top:6px">Buat tugas baru dengan tombol Upload GRN di atas (foto / PDF), atau dari web.</div></div>');
     return;
   }
   var t = T.filter(function(x){ return x.gr_no === S.gr.cur; })[0];
@@ -585,6 +585,71 @@ function grnRender(){
   $('gq').onkeydown = function(e){ if (e.key === 'Enter') find(this.value); };
   $('gScan').onclick = function(){ openCam(find); };
 }
+/* 30/12: upload foto / PDF GRN dari aplikasi → server (AI) membaca → tugas validasi baru */
+S.grnUp = ls('wk_grnup') || [];
+function grnUpHtml(){
+  var U = S.grnUp || [];
+  return '<div class="card" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><div style="flex:1;min-width:160px"><b>Tugas GRN baru</b><div class="small muted">Foto / PDF GRN Asgard atau surat jalan. AI membaca GR No, PO, supplier & barang (±1–2 menit).</div></div>' +
+    '<label class="btn pri" style="cursor:pointer">' + svg('scan') + '<span>Foto GRN</span><input type="file" accept="image/*" capture="environment" style="display:none" onchange="grnUpFile(this)"></label>' +
+    '<label class="btn" style="cursor:pointer">📄<span>PDF / galeri</span><input type="file" accept="image/*,application/pdf" style="display:none" onchange="grnUpFile(this)"></label></div>' +
+    (U.length ? '<div style="margin-top:10px">' + U.slice(0, 5).map(function(u){
+      var c = u.st === 'BARU' ? 't-gray' : u.ok ? 't-ok' : 't-bad';
+      return '<div class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px"><span class="tag ' + c + '">' + (u.st === 'BARU' ? '⏳ AI membaca' : u.ok ? '✔ Jadi' : '✕ Gagal') + '</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(u.msg || u.nama) + '</span>' + (u.st !== 'BARU' ? '<button class="btn sm" onclick="grnUpHapus(' + u.id + ')">✕</button>' : '') + '</div>'; }).join('') + '</div>' : '') + '</div>';
+}
+function grnUpSimpan(){ ls('wk_grnup', (S.grnUp || []).slice(0, 10)); }
+function grnUpHapus(id){ S.grnUp = (S.grnUp || []).filter(function(u){ return u.id !== id; }); grnUpSimpan(); grnRender(); }
+function grnUpFile(inp){
+  var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+  var pdf = /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
+  if (!pdf && !/^image\//.test(f.type)) { toast('File harus foto atau PDF'); return; }
+  if (f.size > 6 * 1048576 && pdf) { toast('PDF terlalu besar (maks 6 MB)'); return; }
+  toast('Menyiapkan ' + f.name + '…', 2500);
+  var kirimData = function(mime, data){
+    var cid = 'grnup-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+    toast('Mengupload ke server…', 4000);
+    call('grn_upload', { p_name: f.name || ('GRN-' + Date.now() + (pdf ? '.pdf' : '.jpg')), p_mime: mime, p_b64: data, p_cid: cid }).then(function(r){
+      S.grnUp = [{ id: r.id, nama: f.name, st: 'BARU', ok: false, msg: f.name + ' · menunggu AI membaca', t: Date.now() }].concat((S.grnUp || []).filter(function(u){ return u.id !== r.id; }));
+      grnUpSimpan(); scanFb('ok', 'terkirim'); toast('✔ Terkirim. AI membaca dokumen di server ±1–2 menit, tugas baru muncul otomatis.', 5000);
+      if (S.tab === 'inb') grnRender(); grnUpPoll();
+    }).catch(function(e){ scanFb('err', 'gagal'); toast('Upload gagal: ' + e.message, 6000); });
+  };
+  var fr = new FileReader();
+  if (pdf) { fr.onload = function(){ kirimData('application/pdf', String(fr.result).replace(/^data:[^,]*,/, '')); }; fr.readAsDataURL(f); return; }
+  fr.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      var k = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      kirimData('image/jpeg', c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    im.onerror = function(){ toast('Foto tidak bisa dibaca'); };
+    im.src = fr.result;
+  };
+  fr.readAsDataURL(f);
+}
+var GRNUP_T = 0;
+function grnUpPoll(){
+  if (GRNUP_T) return;
+  var tunggu = (S.grnUp || []).filter(function(u){ return u.st === 'BARU' && Date.now() - u.t < 30 * 60000; });
+  if (!tunggu.length) return;
+  GRNUP_T = setTimeout(function(){
+    GRNUP_T = 0;
+    Promise.all(tunggu.map(function(u){ return call('grn_upload_cek', { p_id: u.id }).then(function(r){ return { u: u, r: r || {} }; }, function(){ return null; }); })).then(function(hs){
+      var berubah = false;
+      hs.forEach(function(h){
+        if (!h || !h.r.status || h.r.status === 'BARU') return;
+        berubah = true; h.u.st = h.r.status; h.u.ok = !/gagal|error|fail|hilang/i.test(h.r.status); h.u.msg = h.r.msg || (h.u.ok ? 'Tugas GRN dibuat' : 'Gagal diproses');
+        if (h.u.ok) { scanFb('ok', 'tugas GRN baru siap'); toast('✔ ' + h.u.msg, 6000); } else { scanFb('err', 'gagal'); toast('✕ ' + h.u.msg, 7000); }
+      });
+      if (berubah) {
+        grnUpSimpan();
+        call('grn_data').then(function(d){ S.grn = d; ls('wk_grn', d); if (S.tab === 'inb' && S.ib && S.ib.seg === 'grn' && !S.gr.cur) grnRender(); }).catch(function(){ if (S.tab === 'inb') grnRender(); });
+      }
+      grnUpPoll();
+    });
+  }, 12000);
+}
+setTimeout(grnUpPoll, 4000);
 function grnOpen(id){
   var l = ((S.grn && S.grn.lines) || []).filter(function(x){ return x.id === id; })[0]; if (!l) return;
   modal('<div class="small" style="color:var(--pri);font-weight:800">' + esc(l.gr_no) + '</div><h3 style="word-break:break-all">' + esc(l.sku) + '</h3><p class="desc">' + esc(l.product || '') + (l.barcode ? '\n' + esc(l.barcode) : '') + '</p>' +
