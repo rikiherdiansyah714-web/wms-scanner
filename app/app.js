@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.20';
+var APP_VER = '1.9.22';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -14,6 +14,7 @@ var S = { token: null, me: null, tab: 'home', home: null, queue: [], cnt: { item
 
 /* ---------- util ---------- */
 function $(i){ return document.getElementById(i); }
+function jsq(s){ return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function up(s){ return String(s == null ? '' : s).trim().toUpperCase(); }
 function n(v){ var x = Number(v); return isNaN(x) ? 0 : x; }
@@ -162,7 +163,7 @@ function pgHome(){
   setTitle('Beranda', 'WMS KAPUK · ' + ((S.me && S.me.nama) || ''));
   var p = $('page'); if (!S.home) p.innerHTML = loading();
   call('app_home').then(function(h){
-    S.home = h; S.me = Object.assign(S.me || {}, h.me); ls('wk_me', S.me); renderTabs();
+    h = h || {}; S.home = h; S.me = Object.assign(S.me || {}, h.me); ls('wk_me', S.me); renderTabs();
     if (S.tab === 'home') homeRender();
   }).catch(function(e){ if (S.tab === 'home') { if (S.home) homeRender(); else p.innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; } });
   if (!S.trenAt || Date.now() - S.trenAt > 300000) {
@@ -171,7 +172,8 @@ function pgHome(){
 }
 function homeRender(){
   if (typeof dvCss === 'function') dvCss();
-  var h = S.home, m = h.me, c = h.count || {}, jam = new Date().getHours();
+  var h = S.home || {}; ['rcv', 'put', 'grn', 'sw'].forEach(function(k){ h[k] = h[k] || {}; }); h.gagal = h.gagal || [];
+  var m = h.me || S.me || {}, c = h.count || {}, jam = new Date().getHours();
   var sapa = jam < 4 ? 'Selamat malam' : jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 19 ? 'Selamat sore' : 'Selamat malam';
   var tr = (S.tren && S.tren.hari) || [], hi = tr.length ? tr[tr.length - 1] : null, kmr = tr.length > 1 ? tr[tr.length - 2] : null;
   var kol = function(k){ return tr.slice(-7).map(function(r){ return Number(r[k]) || 0; }); };
@@ -414,7 +416,7 @@ function ibList(){
     $('iHead').innerHTML = '<div class="prog-line"><span>' + (put ? 'Pilih PO untuk putaway' : 'Pilih PO yang barangnya datang') + '</span><span>' + pos.length + ' PO</span></div>';
     $('iList').innerHTML = pos.length ? '<div class="items">' + pos.map(function(p){
       var ls2 = ibLines(p.po), a = put ? ls2.filter(function(l){ return l.good > 0 && l.put >= l.good; }).length : ls2.filter(lDone).length, sisa = ls2.reduce(function(s, l){ return s + Math.max(0, l.good - l.put); }, 0);
-      return '<div class="it" onclick="S.ib.po=\'' + esc(p.po).replace(/'/g, "\\'") + '\';S.ib.q=\'\';ibRender()"><div class="info"><div class="rk">' + esc(p.wh) + '</div><div class="sk">' + esc(p.po) + '</div><div class="jd">' + esc(p.ref || p.sup || '-') + ' · ' + esc(p.dibuat || '') + '</div></div>' +
+      return '<div class="it" onclick="S.ib.po=\'' + jsq(p.po) + '\';S.ib.q=\'\';ibRender()"><div class="info"><div class="rk">' + esc(p.wh) + '</div><div class="sk">' + esc(p.po) + '</div><div class="jd">' + esc(p.ref || p.sup || '-') + ' · ' + esc(p.dibuat || '') + '</div></div>' +
         '<div class="qb"><div class="l">' + (put ? 'Sisa pcs' : 'SKU datang') + '</div><div class="v">' + (put ? fmt(sisa) : a + '<span style="font-size:13px;color:var(--ink3)"> / ' + ls2.length + '</span>') + '</div>' + (put ? '<span class="tag t-gray">' + a + '/' + ls2.length + ' SKU</span>' : '') + '</div></div>';
     }).join('') + '</div>' : '<div class="card empty">' + (put ? 'Tidak ada barang yang menunggu putaway.' : 'Tidak ada PO yang menunggu receiving.') + '</div>';
     return;
@@ -428,14 +430,15 @@ function ibList(){
     var tg = l.pend ? '<span class="tag t-gray">↻ ke Sheet</span>' : l.err ? '<span class="tag t-bad">gagal: ' + esc(l.err).slice(0, 60) + '</span>' : '';
     if (put) {
       var sisa = l.good - l.put;
-      return '<div class="it ' + (sisa <= 0 ? 's-Match' : l.put ? 's-Over' : '') + '" onclick="putOpen(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'palet -') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
-        '<div class="jd">' + (l.locs && l.locs.length ? '📍 ' + l.locs.map(function(k){ return esc(k.rak) + ' (' + k.qty + ')'; }).join(', ') : 'belum ada lokasi') + '</div><div style="margin-top:3px">' + tg + '</div></div>' +
+      return '<div class="it ' + (sisa <= 0 ? 's-Match' : l.put ? 's-Over' : '') + '" onclick="putOpen(\'' + jsq(l.id) + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'palet -') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
+        '<div class="jd">' + (l.locs && l.locs.length ? '📍 ' + l.locs.map(function(k){ return esc(k.rak) + ' (' + k.qty + ')'; }).join(', ') : 'belum ada lokasi') + '</div><div style="margin-top:3px">' + tg + '</div>' +
+        '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();putFotoBuka(\'' + jsq(l.id) + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
         '<div class="qb"><div class="l">Sisa / Good</div><div class="v" style="color:' + (sisa > 0 ? 'var(--warn)' : 'var(--ok)') + '">' + fmt(sisa) + '</div><div class="small muted">dari ' + fmt(l.good) + '</div></div></div>';
     }
     var ok = lDone(l), d = l.rec - l.q, s = ok ? (d === 0 ? 'Match' : d > 0 ? 'Over' : 'Short') : '';
-    return '<div class="it' + (ok ? ' s-' + s : '') + '" onclick="rcvOpen(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'belum ada palet') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
+    return '<div class="it' + (ok ? ' s-' + s : '') + '" onclick="rcvOpen(\'' + jsq(l.id) + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + esc(l.palet || 'belum ada palet') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.nama || '') + '</div>' +
       '<div class="jd">' + (l.gtin ? 'GTIN ' + esc(l.gtin) : '<span class="tag t-warn">GTIN belum ada</span>') + (l.ed ? ' · ED ' + esc(l.ed) : '') + '</div><div style="margin-top:3px">' + tg + '</div>' +
-      '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();rcvFotoBuka(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
+      '<button type="button" class="btn sm" style="margin-top:6px" onclick="event.stopPropagation();rcvFotoBuka(\'' + jsq(l.id) + '\')">' + svg('foto') + '<span>Validasi foto</span></button></div>' +
       '<div class="qb"><div class="l">' + (ok ? 'Good / PO' : 'Qty PO') + '</div><div class="v">' + (ok ? fmt(l.good) + '<span style="font-size:13px;color:var(--ink3)"> / ' + fmt(l.q) + '</span>' : fmt(l.q)) + '</div>' +
       (ok ? '<span class="tag ' + (s === 'Match' ? 't-ok' : s === 'Over' ? 't-warn' : 't-bad') + '">' + (s === 'Match' ? 'Sesuai' : s === 'Over' ? 'Lebih ' + d : 'Kurang ' + (-d)) + '</span>' : '<span class="tag t-gray">Belum</span>') + (l.dmg ? '<div style="margin-top:3px"><span class="tag t-bad">Damage ' + l.dmg + '</span></div>' : '') + '</div></div>';
   }).join('') + '</div>' : '<div class="card empty">Tidak ada SKU.</div>';
@@ -476,6 +479,7 @@ function putOpen(id){
   if (!(l.locs || []).length && l.good) racks[0].qty = l.good;
   var sug = (l.sug || []).slice(0, 6);
   modal('<div class="small" style="color:var(--pri);font-weight:800">' + esc(l.po) + ' · palet ' + esc(l.palet || '-') + '</div><h3 style="word-break:break-all">' + esc(l.sku) + '</h3><p class="desc">' + esc(l.nama || '') + '</p>' +
+    '<div style="display:flex;gap:10px;align-items:center;margin:2px 0 10px">' + thumb(l.img) + '<button type="button" class="btn" style="flex:1;justify-content:center;min-height:46px" onclick="rcvFoto(ibLine(\'' + jsq(l.id) + '\'))">' + svg('foto') + '<span>Validasi foto barang (AI)</span></button></div><div id="rFotoOut"></div>' +
     '<div class="cmp"><div><div class="l">Qty Good</div><div class="v">' + fmt(l.good) + '</div></div><div><div class="l">Putaway</div><div class="v" id="pTot">-</div></div><div><div class="l">Sisa</div><div class="v" id="pSisa">-</div></div></div>' +
     dedBox(l) + '<div class="fm">' + racks.map(function(r, i){ var k = i + 1; return '<label>Lokasi rak ' + k + (k > 1 ? ' (opsional)' : '') + '</label><div class="row2"><input class="txt" id="pr' + k + '" value="' + esc(r.rak) + '" placeholder="Scan / ketik rak" autocomplete="off" style="text-transform:uppercase"><button class="btn" onclick="openCam(function(c){$(\'pr' + k + '\').value=c;rakCekPut();})">' + svg('scan') + '</button><input class="txt" id="pq' + k + '" type="number" inputmode="numeric" min="0" placeholder="Qty" value="' + esc(r.qty) + '" style="max-width:96px;flex:none"></div>'; }).join('') +
       (sug.length ? '<div class="sug"><span class="small muted" style="align-self:center">Rak sebelumnya:</span>' + sug.map(function(x){ return '<button type="button" class="btn sm" onclick="putFill(this.textContent)">' + esc(x) + '</button>'; }).join('') + '</div>' : '') +
@@ -531,7 +535,7 @@ function rakCekPut(){
     var ok = !!set[v]; el.style.borderColor = ok ? 'var(--ok)' : 'var(--bad)';
     if (ok) return; asing.push(v);
     var m = rakMirip(v);
-    h += '<div class="note warn" style="margin-top:8px"><b>Rak ' + esc(v) + ' tidak dikenal di sistem.</b>' + (m.length ? '<div class="small" style="margin-top:4px">Maksudnya:</div><div class="sug" style="margin-top:4px">' + m.map(function(x){ return '<button type="button" class="btn sm" onclick="rakGanti(' + k + ',\'' + esc(x).replace(/'/g, "\\'") + '\')">' + esc(x) + '</button>'; }).join('') + '</div>' : '<div class="small" style="margin-top:4px">Tidak ada rak yang mirip. Kalau ini rak baru, tetap boleh disimpan.</div>') + '</div>';
+    h += '<div class="note warn" style="margin-top:8px"><b>Rak ' + esc(v) + ' tidak dikenal di sistem.</b>' + (m.length ? '<div class="small" style="margin-top:4px">Maksudnya:</div><div class="sug" style="margin-top:4px">' + m.map(function(x){ return '<button type="button" class="btn sm" onclick="rakGanti(' + k + ',\'' + jsq(x) + '\')">' + esc(x) + '</button>'; }).join('') + '</div>' : '<div class="small" style="margin-top:4px">Tidak ada rak yang mirip. Kalau ini rak baru, tetap boleh disimpan.</div>') + '</div>';
   });
   w.innerHTML = h;
   if (S.putOk && S.putOk !== asing.join('|')) { S.putOk = ''; if ($('pSave')) $('pSave').innerHTML = 'Simpan putaway'; }
@@ -546,7 +550,7 @@ function grnRender(){
   if (!S.gr.cur) {
     $('iBody').innerHTML = '<div class="prog-line" style="margin:0 2px 10px"><span>Tugas GRN yang masih Open</span><span>' + T.length + ' tugas</span></div>' + (T.length ? '<div class="items">' + T.map(function(t){
       var p = t.n ? Math.round(t.dicek / t.n * 100) : 0;
-      return '<div class="it" onclick="S.gr.cur=\'' + esc(t.gr_no).replace(/'/g, "\\'") + '\';grnRender()"><div class="info"><div class="rk">' + esc(t.gr_date || '') + (t.po_no ? ' · ' + esc(t.po_no) : '') + '</div><div class="sk">' + esc(t.gr_no) + '</div><div class="jd">' + esc(t.supplier || t.catatan || '-') + '</div>' +
+      return '<div class="it" onclick="S.gr.cur=\'' + jsq(t.gr_no) + '\';grnRender()"><div class="info"><div class="rk">' + esc(t.gr_date || '') + (t.po_no ? ' · ' + esc(t.po_no) : '') + '</div><div class="sk">' + esc(t.gr_no) + '</div><div class="jd">' + esc(t.supplier || t.catatan || '-') + '</div>' +
         '<div class="bar"><div style="width:' + p + '%"></div></div><div class="jd">Dicek ' + t.dicek + '/' + t.n + ' SKU · <span style="color:var(--ok)">OK ' + t.ok + '</span>' + (t.kurang ? ' · <span style="color:var(--bad)">kurang ' + t.kurang + '</span>' : '') + (t.lebih ? ' · <span style="color:var(--warn)">lebih ' + t.lebih + '</span>' : '') + '</div></div>' +
         '<div class="qb"><div class="l">Fisik / GRN</div><div class="v" style="font-size:17px">' + fmt(t.tot_fis) + '</div><div class="small muted">/ ' + fmt(t.tot_rec) + '</div></div></div>'; }).join('') + '</div>' : '<div class="card empty">Tidak ada tugas Validasi GRN yang Open.<div class="small" style="margin-top:6px">Tugas baru dibuat dari web (upload foto / PDF GRN).</div></div>');
     return;
@@ -560,7 +564,7 @@ function grnRender(){
     '<div class="bar"><div style="width:' + (t.n ? Math.round(t.dicek / t.n * 100) : 0) + '%"></div></div><div class="prog-line"><span>Dicek ' + t.dicek + '/' + t.n + ' SKU</span><span>Fisik ' + fmt(t.tot_fis) + ' / GRN ' + fmt(t.tot_rec) + '</span></div></div>' +
     '<div class="items">' + ls2.map(function(l){
       var c = l.status === 'OK' ? 's-Match' : l.status === 'Kurang' ? 's-Short' : l.status === 'Lebih' ? 's-Over' : '';
-      return '<div class="it ' + c + '" onclick="grnOpen(\'' + esc(l.id).replace(/'/g, "\\'") + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + (l.isi ? 'Isi ' + l.isi + '/box' : 'isi box belum ada') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.product || '') + '</div><div class="jd">' + esc(l.barcode || '') + '</div>' +
+      return '<div class="it ' + c + '" onclick="grnOpen(\'' + jsq(l.id) + '\')">' + thumb(l.img) + '<div class="info"><div class="rk">' + (l.isi ? 'Isi ' + l.isi + '/box' : 'isi box belum ada') + '</div><div class="sk">' + esc(l.sku) + '</div><div class="jd">' + esc(l.product || '') + '</div><div class="jd">' + esc(l.barcode || '') + '</div>' +
         '<div style="margin-top:3px">' + (l.pend ? '<span class="tag t-gray">↻ ke Sheet</span> ' : '') + (l.err ? '<span class="tag t-bad">gagal: ' + esc(l.err).slice(0, 60) + '</span>' : '') + '</div></div>' +
         '<div class="qb"><div class="l">Fisik / GRN</div><div class="v" style="font-size:19px">' + fmt(l.fisik) + '</div><div class="small muted">/ ' + fmt(l.qty_rec) + '</div><span class="tag ' + (l.status === 'OK' ? 't-ok' : l.status === 'Kurang' ? 't-bad' : l.status === 'Lebih' ? 't-warn' : 't-gray') + '">' + esc(l.status || 'Belum Cek') + '</span></div></div>'; }).join('') + '</div>';
   var find = function(v){ var c = up(v); if (!c) return; var l = ls2.filter(function(x){ return up(x.sku) === c || up(x.barcode) === c; })[0]; if (l) { $('gq').value = ''; grnOpen(l.id); } else toast('Barcode / SKU ' + v + ' tidak ada di tugas ini. Item baru: tambah lewat web.', 4500); };
@@ -921,7 +925,7 @@ function chatRender(scroll, keepTop){
     var d = new Date(Number(m.t)), day = d.toLocaleDateString('id-ID', { weekday: 'long', day: '2-digit', month: 'short' });
     if (day !== lastDay) { h += '<div class="chat-day"><span>' + esc(day) + '</span></div>'; lastDay = day; }
     var me = m.nama === S.me.nama, jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    h += '<div class="chat-m' + (me ? ' me' : '') + (!me && chatKenaTag(m) ? ' tag' : '') + '"><div class="chat-b">' + (me ? '' : '<div class="chat-n"><a onclick="chatTag(\'' + esc(m.nama).replace(/'/g, "\\'") + '\')">' + esc(m.nama) + '</a> <span>' + esc(CT_ROLE[m.role] || m.role || '') + '</span></div>') +
+    h += '<div class="chat-m' + (me ? ' me' : '') + (!me && chatKenaTag(m) ? ' tag' : '') + '"><div class="chat-b">' + (me ? '' : '<div class="chat-n"><a onclick="chatTag(\'' + jsq(m.nama) + '\')">' + esc(m.nama) + '</a> <span>' + esc(CT_ROLE[m.role] || m.role || '') + '</span></div>') +
       (m.foto ? '<div class="chat-f" data-f="' + esc(m.foto) + '">' + (CT.foto[m.foto] ? '<img src="' + CT.foto[m.foto] + '" onclick="chatZoom(\'' + esc(m.foto) + '\')">' : /^sb:/.test(m.foto) ? '<span class="muted small">📷 memuat foto…</span>' : '<span class="muted small">📷 Foto (lihat di web)</span>') + '</div>' : '') +
       (m.msg ? '<div class="chat-t"' + (m.dihapus ? ' style="opacity:.6;font-style:italic"' : '') + '>' + chatHl(m.msg) + '</div>' : '') +
       '<div class="chat-j">' + jam + ((me || S.me.role === 'superadmin') && !m.dihapus ? ' · <a onclick="chatHapus(\'' + esc(m.id) + '\')">hapus</a>' : '') + '</div></div></div>';
@@ -1279,7 +1283,7 @@ function gagalOpen(){
           '<button class="btn sm pri" onclick="gagalAksi(this,\'action_retry\',' + a.id + ')">↻ Kirim ulang</button><button class="btn sm" onclick="gagalAksi(this,\'action_ignore\',' + a.id + ')">Abaikan</button>'); }).join('') : '') +
       (C.length ? '<div class="sec">Counting (' + C.length + ')</div><div class="small muted" style="margin:-4px 0 8px">Counting dicoba ulang otomatis tiap menit. Abaikan hanya kalau sudah dibereskan manual di web.</div>' + C.map(function(c){
         return row(esc(c.rak) + ' · ' + esc(c.sku), esc(c.pic || '-') + ' · DCC ' + esc(c.tgl) + ' · ' + esc(c.jam), c.msg,
-          '<button class="btn sm" onclick="gagalAksi(this,\'cnt_ignore\',\'' + esc(c.id).replace(/'/g, "\\'") + '\')">Abaikan</button>'); }).join('') : '');
+          '<button class="btn sm" onclick="gagalAksi(this,\'cnt_ignore\',\'' + jsq(c.id) + '\')">Abaikan</button>'); }).join('') : '');
   }).catch(function(e){ $('gfB').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
 }
 function gagalAksi(b, fn, id){
@@ -1714,6 +1718,7 @@ function edgeFn(nm, body){
   return fetch(SUPA_URL + '/functions/v1/' + nm, { method: 'POST', headers: h, body: JSON.stringify(body) }).then(function(r){ return r.json(); })
     .then(function(r){ if (r && r.error) throw new Error(r.error); return r; }, function(){ throw new Error('Tidak ada koneksi / server AI belum siap.'); });
 }
+function putFotoBuka(id){ putOpen(id); setTimeout(function(){ var l = ibLine(id); if (l && $('rFotoOut')) rcvFoto(l); }, 80); }
 function rcvFotoBuka(id){ rcvOpen(id); setTimeout(function(){ var l = ibLine(id); if (l && $('rFotoOut')) rcvFoto(l); }, 80); }
 function rcvFoto(l){
   S.rcvFoto = null;
