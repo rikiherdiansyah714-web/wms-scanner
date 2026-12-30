@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.23';
+var APP_VER = '1.9.24';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -21,11 +21,13 @@ function n(v){ var x = Number(v); return isNaN(x) ? 0 : x; }
 function uid(){ return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
 function fmt(x){ return Number(x || 0).toLocaleString('id-ID'); }
 function ls(k, v){ try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
-function toast(m, ms){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms || 2800); }
+var TOAST_ERR = /^(⚠|✕|Gagal|Isi |GTIN harus|GTIN wajib|Qty |Total putaway melebihi|Cek dulu|Tidak ditemukan|Tidak ada di daftar|Kode lokasi tidak dikenal|Scan LABEL|Scan LOKASI|Pilih \/ scan PO|Daftar lama|Kamera tidak bisa|Barang TIDAK)/i, TOAST_OK = /^✔/;
+function toast(m, ms){ try { if (typeof snd === 'function' && (!snd.t || Date.now() - snd.t > 600) && suaraMode() !== 'mati') { if (TOAST_ERR.test(String(m))) snd('err'); else if (TOAST_OK.test(String(m))) snd('ok'); } } catch (e) {} var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, ms || 2800); }
 function loading(m){ return '<div class="loading"><span class="spin dark"></span>' + esc(m || 'Memuat…') + '</div>'; }
 /* suara: ok = 2 nada naik (berhasil), err = dengung rendah 2x (gagal / urutan salah) */
 var AC = null;
 function snd(kind){
+  snd.t = Date.now();
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
     var t = AC.currentTime, tone = function(f, st, dur, type, vol){ var o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t + st); g.gain.exponentialRampToValueAtTime(.001, t + st + dur); o.connect(g); g.connect(AC.destination); o.start(t + st); o.stop(t + st + dur + .02); };
@@ -46,9 +48,9 @@ function ucap(t){
 /** umpan balik scan: kind ok/err/half; kata = yang diucapkan (mode ucapan) */
 function scanFb(kind, kata){
   var m = suaraMode();
-  if (m === 'mati') { if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40); return; }
-  if (m === 'ucap' && kata && ucap(kata)) { if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40); return; }
-  snd(kind);
+  if (m === 'mati') { snd.t = Date.now(); if (navigator.vibrate) navigator.vibrate(kind === 'err' ? [120, 80, 220] : 40); return; }
+  snd(kind);   // 30/12: nada selalu bunyi (TTS di sebagian HP diam), lalu diucapkan
+  if (m === 'ucap' && kata) setTimeout(function(){ ucap(kata); }, kind === 'err' ? 700 : 350);
 }
 /* WebView/Chrome hanya mengizinkan suara setelah layar disentuh: buka kunci audio di sentuhan pertama */
 ['pointerdown', 'touchstart', 'keydown'].forEach(function(ev){ document.addEventListener(ev, function(){ try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }, { passive: true, capture: true }); });
@@ -101,7 +103,7 @@ function call(fn, body){ return rpc(fn, Object.assign({ p_token: S.token }, body
 var SIBUK_RE = /sibuk|timed? ?out|timeout|terlalu banyak|coba lagi|503|502|504/i;
 function kirim(fn, body, label){
   return call(fn, body).catch(function(e){
-    if (e.code !== 'NET' && !SIBUK_RE.test(e.message || '')) throw e;   // 30/12: server sibuk diperlakukan seperti sinyal hilang → antre di HP
+    if (e.code !== 'NET' && !SIBUK_RE.test(e.message || '')) { try { scanFb('err', 'gagal'); } catch (x) {} throw e; }   // 30/12: server sibuk diperlakukan seperti sinyal hilang → antre di HP
     S.queue.push({ fn: fn, body: body, label: label, t: Date.now() }); ls('wk_queue', S.queue); qBadge();
     var x = new Error('offline'); x.code = 'QUEUED'; throw x;
   });
@@ -282,8 +284,8 @@ function cCari(code){
   if (byRak.length) { S.cnt.q = code; $('cq').value = code; S.cnt.f = 'semua'; cRender(); if (byRak.length === 1) cOpen(byRak[0].id); return; }
   var m = I.filter(function(it){ return up(it.sku) === c || up(it.gtin) === c || up(it.gtin_in) === c; });
   if (S.cnt.q) { var inRak = m.filter(function(it){ return up(it.rak) === up(S.cnt.q); }); if (inRak.length) m = inRak; }
-  if (m.length === 1) return cOpen(m[0].id);
-  S.cnt.q = code; $('cq').value = code; S.cnt.f = 'semua'; cRender(); if (!m.length) toast('Tidak ada di daftar hari ini: ' + code, 3500);
+  if (m.length === 1) { snd('half'); return cOpen(m[0].id); }
+  S.cnt.q = code; $('cq').value = code; S.cnt.f = 'semua'; cRender(); if (!m.length) { scanFb('err', 'tidak ada'); toast('Tidak ada di daftar hari ini: ' + code, 3500); }
 }
 function qInput(id, val, lbl, cls){ return '<div class="bx ' + (cls || '') + '"><b>' + lbl + '</b><div class="qrow"><button type="button" onclick="qStep(\'' + id + '\',-1)">−</button><input id="' + id + '" type="number" inputmode="numeric" min="0" value="' + (val == null ? '' : val) + '"><button type="button" onclick="qStep(\'' + id + '\',1)">+</button></div></div>'; }
 function qStep(id, k){ var q = $(id); q.value = Math.max(0, n(q.value) + k); q.dispatchEvent(new Event('input')); }
@@ -316,7 +318,7 @@ function cOpen(id){
         if (needG && !$('fNb').checked && !/^\d{8,14}$/.test($('fGt').value.replace(/\s/g, ''))) return toast('GTIN wajib 8–14 digit, atau centang "tidak ada barcode".', 3500);
         cSimpan(it, +g, d === '' ? 0 : +d);
       };
-      setTimeout(function(){ if ($('fG').value === '') $('fG').focus(); }, 150);
+      setTimeout(function(){ var f = $('fG'); if (f && f.value === '') f.focus(); }, 150);
     });
 }
 function cSimpan(it, g, d){
@@ -327,9 +329,9 @@ function cSimpan(it, g, d){
   S.queue = S.queue.filter(function(q){ return !(q.fn === 'count_save' && q.body.p_id === it.id); });
   kirim('count_save', body, it.rak + ' ' + it.sku).then(function(r){
     Object.assign(it, { good: r.good, dmg: r.dmg, fis: r.fis, st: r.st, pic: r.pic, jam: r.jam, synced: false, pend: false, sync_err: null });
-    closeModal(); beep(); toast(g == null ? 'Hasil dihapus' : '✔ Tersimpan · ' + r.st); cRender();
+    closeModal(); if (g == null) snd('half'); else if (r.st === 'Match') scanFb('ok', 'sesuai'); else scanFb('err', r.st === 'Over' ? 'lebih' : r.st === 'Short' ? 'kurang' : 'tersimpan'); toast(g == null ? 'Hasil dihapus' : '✔ Tersimpan · ' + r.st); cRender();
   }).catch(function(e){
-    if (e.code === 'QUEUED') { Object.assign(it, { good: g, dmg: d, fis: g == null ? null : g + d, st: st, pend: true }); closeModal(); toast('Sinyal hilang – disimpan di HP, dikirim otomatis nanti.', 3500); cRender(); return; }
+    if (e.code === 'QUEUED') { Object.assign(it, { good: g, dmg: d, fis: g == null ? null : g + d, st: st, pend: true }); closeModal(); scanFb(st === 'Match' ? 'ok' : 'err', st === 'Match' ? 'sesuai' : st === 'Over' ? 'lebih' : st === 'Short' ? 'kurang' : 'tersimpan'); toast('Sinyal hilang – disimpan di HP, dikirim otomatis nanti.', 3500); cRender(); return; }
     busy(b, false); toast(e.message, 5000);
   });
 }
@@ -402,13 +404,13 @@ function ibRender(){
 function ibFind(v){
   var c = up(v); if (!c) return; var put = S.ib.seg === 'put';
   var need = function(l){ return put ? l.good > l.put : !lDone(l) || true; };
-  if (S.ib.po) { var l = ibLines(S.ib.po).filter(function(x){ return up(x.sku) === c || (x.gtin && up(x.gtin) === c); })[0]; if (l) { $('iq').value = ''; S.ib.q = ''; return put ? putOpen(l.id) : rcvOpen(l.id); } }
+  if (S.ib.po) { var l = ibLines(S.ib.po).filter(function(x){ return up(x.sku) === c || (x.gtin && up(x.gtin) === c); })[0]; if (l) { $('iq').value = ''; S.ib.q = ''; snd('half'); return put ? putOpen(l.id) : rcvOpen(l.id); } }
   var p = ibPos().filter(function(x){ return up(x.po) === c || up(x.ref) === c; })[0];
-  if (p) { S.ib.po = p.po; S.ib.q = ''; ibRender(); return; }
+  if (p) { S.ib.po = p.po; S.ib.q = ''; snd('half'); ibRender(); return; }
   var ls2 = ibLines().filter(function(x){ return (up(x.sku) === c || (x.gtin && up(x.gtin) === c)) && (put ? x.good > x.put : !lDone(x)); });
   if (ls2.length === 1) { S.ib.po = ls2[0].po; S.ib.q = ''; ibRender(); return put ? putOpen(ls2[0].id) : rcvOpen(ls2[0].id); }
   if (ls2.length > 1) { S.ib.q = c; $('iq').value = c; ibList(); toast('SKU ada di ' + ls2.length + ' PO – pilih PO-nya.'); return; }
-  toast('Tidak ditemukan: ' + v, 3500);
+  scanFb('err', 'tidak ditemukan'); toast('Tidak ditemukan: ' + v, 3500);
 }
 function ibList(){
   var put = S.ib.seg === 'put', q = up(S.ib.q);
@@ -467,12 +469,13 @@ function rcvOpen(id){
         if (S.rcvFoto && S.rcvFoto.id === l.id && !S.rcvFoto.cocok && !confirm('Validasi foto AI: barang TIDAK sesuai SKU ' + l.sku + '.\nTetap simpan receiving?')) return;
         var body = { p_id: l.id, p_good: n(g), p_dmg: n(d), p_gtin: gt || null, p_palet: $('rPal').value.trim() || null, p_ed: $('rEd').value.trim() || null }, b = this;
         busy(b, true, 'Menyimpan…');
-        kirim('inb_receive', body, 'Receiving ' + l.sku).then(function(r){ Object.assign(l, r); done('Receiving ' + l.sku + ' tersimpan'); })
-          .catch(function(e){ if (e.code === 'QUEUED') { Object.assign(l, { in_good: n(g), in_dmg: n(d), good: n(g), dmg: n(d), rec: n(g) + n(d), pend: true }); done('Sinyal hilang – disimpan di HP'); return; } busy(b, false); toast(e.message, 6000); });
+        var rcvFb = function(){ var gg = n(g), dd = n(d); if (gg === l.q && !dd) scanFb('ok', 'sesuai'); else scanFb('err', gg < l.q ? 'kurang' : gg > l.q ? 'lebih' : 'ada damage'); };
+        kirim('inb_receive', body, 'Receiving ' + l.sku).then(function(r){ Object.assign(l, r); rcvFb(); done('Receiving ' + l.sku + ' tersimpan'); })
+          .catch(function(e){ if (e.code === 'QUEUED') { Object.assign(l, { in_good: n(g), in_dmg: n(d), good: n(g), dmg: n(d), rec: n(g) + n(d), pend: true }); rcvFb(); done('Sinyal hilang – disimpan di HP'); return; } busy(b, false); toast(e.message, 6000); });
       };
     });
 }
-function done(msg){ closeModal(); beep(); toast('✔ ' + msg); ls('wk_inb', S.inb); ibRender(); }
+function done(msg){ closeModal(); if (!snd.t || Date.now() - snd.t > 600) snd('ok'); toast('✔ ' + msg); ls('wk_inb', S.inb); ibRender(); }
 function putOpen(id){
   var l = ibLine(id); if (!l) return;
   var racks = (l.locs || []).slice(0, 3).map(function(k){ return { rak: k.rak, qty: k.qty }; }); while (racks.length < 3) racks.push({ rak: '', qty: '' });
@@ -495,7 +498,7 @@ function putOpen(id){
         var asing = rakCekPut();
         if (asing.length && S.putOk !== asing.join('|')) { S.putOk = asing.join('|'); $('pSave').innerHTML = 'Tetap simpan'; $('pWarn').scrollIntoView({ block: 'nearest' }); beep(400); return toast('Cek dulu kode rak ' + asing.join(', ') + '. Tekan "Tetap simpan" kalau sudah benar.', 4500); }
         var b = this; busy(b, true, 'Menyimpan…');
-        kirim('inb_putaway', { p_id: l.id, p_racks: rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }) }, 'Putaway ' + l.sku).then(function(r){ Object.assign(l, r); done('Putaway ' + l.sku + ' tersimpan'); })
+        kirim('inb_putaway', { p_id: l.id, p_racks: rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }) }, 'Putaway ' + l.sku).then(function(r){ Object.assign(l, r); scanFb('ok', 'tersimpan'); done('Putaway ' + l.sku + ' tersimpan'); })
           .catch(function(e){ if (e.code === 'QUEUED') { l.locs = rk.map(function(r){ return { rak: r.rak, qty: n(r.qty) }; }); l.put = putSum(); l.pend = true; done('Sinyal hilang – disimpan di HP'); return; } busy(b, false); toast(e.message, 6000); });
       };
     });
@@ -592,7 +595,7 @@ function grnOpen(id){
         if (box * isi + ec <= 0 && !$('gRem').value.trim()) return toast('Total 0 – isi Remarks (mis. "tidak datang").');
         var b = this; busy(b, true, 'Menyimpan…');
         var body = { p_gr: l.gr_no, p_sku: l.sku, p_isi: isi, p_box: box, p_ecer: ec, p_lokasi: $('gLok').value.trim() || null, p_exp: $('gExp').value.trim() || null, p_kondisi: $('gKon').value, p_remarks: $('gRem').value.trim() || null, p_cid: uid() };
-        kirim('grn_save', body, 'GRN ' + l.sku).then(function(r){ Object.assign(l, r); grnTask(l.gr_no); closeModal(); beep(); toast('✔ ' + l.sku + ': ' + fmt(box * isi + ec) + ' pcs tersimpan'); ls('wk_grn', S.grn); grnRender(); })
+        kirim('grn_save', body, 'GRN ' + l.sku).then(function(r){ Object.assign(l, r); grnTask(l.gr_no); closeModal(); scanFb('ok', 'tersimpan'); toast('✔ ' + l.sku + ': ' + fmt(box * isi + ec) + ' pcs tersimpan'); ls('wk_grn', S.grn); grnRender(); })
           .catch(function(e){ if (e.code === 'QUEUED') { l.fisik += box * isi + ec; l.n_entry++; l.pend = true; grnTask(l.gr_no); closeModal(); toast('Sinyal hilang – disimpan di HP'); grnRender(); return; } busy(b, false); toast(e.message, 6000); });
       };
     });
@@ -741,7 +744,7 @@ function swScanRender(){
   $('sxSave').onclick = function(){
     var items = S.sx.order.filter(function(k){ return S.sx.items[k]; }).map(function(k){ return { sku: k, qty: S.sx.items[k] }; }), b = this;
     busy(b, true, 'Menyimpan…');
-    kirim('sw_save', { p_sesi: S.sx.sesi, p_rak: S.sx.rak, p_items: items }, 'Sweeping ' + S.sx.rak).then(function(r){ swSaved(r.pcs, r.sku, false); })
+    kirim('sw_save', { p_sesi: S.sx.sesi, p_rak: S.sx.rak, p_items: items }, 'Sweeping ' + S.sx.rak).then(function(r){ scanFb('ok', 'tersimpan'); swSaved(r.pcs, r.sku, false); })
       .catch(function(e){ if (e.code === 'QUEUED') { swSaved(items.reduce(function(a, x){ return a + x.qty; }, 0), items.length, true); return; } busy(b, false); toast(e.message, 6000); });
   };
 }
@@ -1685,7 +1688,7 @@ function flOpen(i){
         var body = { p_id: r.id, p_ketemu: n(k), p_lokasi: lk || null, p_catatan: $('flC').value.trim() || null, p_tertukar: up($('flT').value) || null, p_fisik: f === '' ? null : n(f), p_cid: uid() }, b = this;
         busy(b, true, 'Menyimpan…');
         var lokal = function(st){ FLA.d.pend = (FLA.d.pend || []).concat([{ id: r.id, p: { ketemu: body.p_ketemu, lokasi: body.p_lokasi, catatan: body.p_catatan, tertukar: body.p_tertukar, fisik: body.p_fisik }, status: st }]); ls('wk_fl', FLA.d); closeModal(); beep(); flRender(); };
-        kirim('fl_save', body, 'Final Lost ' + r.sku).then(function(){ lokal('BARU'); toast('✔ Recount ' + r.sku + ' tersimpan, masuk Sheet ±1 menit'); })
+        kirim('fl_save', body, 'Final Lost ' + r.sku).then(function(){ lokal('BARU'); scanFb('ok', 'tersimpan'); toast('✔ Recount ' + r.sku + ' tersimpan, masuk Sheet ±1 menit'); })
           .catch(function(e){ if (e.code === 'QUEUED') { lokal('HP'); toast('Disimpan di HP – dikirim otomatis'); return; } busy(b, false); toast(e.message, 6000); });
       };
     });
