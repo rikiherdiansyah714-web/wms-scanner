@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.24';
+var APP_VER = '1.9.25';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -14,6 +14,8 @@ var S = { token: null, me: null, tab: 'home', home: null, queue: [], cnt: { item
 
 /* ---------- util ---------- */
 function $(i){ return document.getElementById(i); }
+/** kode rak ter-scan dobel (mis. STORAGE-L3-B-4-T3STORAGE-L3-B-4-T3) → ambil satu */
+function rakBersih(v){ var c = String(v == null ? '' : v).toUpperCase().replace(/\s+/g, ''), m = c.match(/^(.{4,})\1+$/); return m ? m[1] : c; }
 function jsq(s){ return esc(String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function up(s){ return String(s == null ? '' : s).trim().toUpperCase(); }
@@ -492,7 +494,7 @@ function putOpen(id){
       S.putCur = l; S.putOk = ''; [1, 2, 3].forEach(function(k){ $('pq' + k).oninput = putPrev; $('pr' + k).onchange = rakCekPut; $('pr' + k).onblur = rakCekPut; }); putPrev(); rakCekPut();
       setTimeout(function(){ if (!$('pr1').value) $('pr1').focus(); }, 120);
       $('pSave').onclick = function(){
-        var rk = [1, 2, 3].map(function(k){ return { rak: up($('pr' + k).value), qty: $('pq' + k).value.trim() }; }).filter(function(r){ return r.rak || r.qty; });
+        var rk = [1, 2, 3].map(function(k){ return { rak: rakBersih($('pr' + k).value), qty: $('pq' + k).value.trim() }; }).filter(function(r){ return r.rak || r.qty; });
         if (!rk.length) return toast('Isi minimal 1 lokasi rak + qty');
         if (putSum() > l.good) return toast('Total putaway melebihi Qty Good ' + l.good);
         var asing = rakCekPut();
