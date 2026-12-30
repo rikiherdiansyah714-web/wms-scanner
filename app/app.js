@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.29';
+var APP_VER = '1.9.30';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -147,7 +147,7 @@ function logout(silent){
 
 /* ---------- tema ---------- */
 $('bTheme').onclick = function(){ var t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('dcc_theme', t); } catch (e) {} };
-$('bQ').onclick = function(){ if (S.queue.length) { toast('Mengirim ' + S.queue.length + ' input…'); flush(); } else go(S.tab, true); };
+$('bQ').onclick = function(){ if (swBufN && swBufN() && navigator.onLine) swBufSimpan(null); if (S.queue.length) { toast('Mengirim ' + S.queue.length + ' input…'); flush(); } else go(S.tab, true); };
 
 /* ---------- navigasi ---------- */
 var TABS = [['home', 'Beranda', 'home'], ['count', 'Counting', 'count'], ['inb', 'Inbound', 'inb'], ['sw', 'Sweeping', 'sw'], ['lok', 'Label', 'lok'], ['ob', 'Instan', 'out'], ['chat', 'Chat', 'chat'], ['akun', 'Akun', 'akun']];
@@ -766,32 +766,33 @@ function swPairHit(code){
 }
 /** simpan buffer: per lokasi = isi lokasi itu yang sudah ada + scan baru (sw_save mengganti isi lokasi). */
 function swBufSimpan(b){
-  if (S.swb.sesi !== S.sx.sesi || !swBufN()) { swRender(); return; }
+  if (!S.swb.sesi || !swBufN()) { swRender(); return; }   // 30/12: kirim buffer walau user sudah pindah sesi/menu
   if (swBufSimpan.busy) return; swBufSimpan.busy = true; if (b) busy(b, true, 'Menyimpan…');
   var R = Object.keys(S.swb.raks).filter(function(r){ return Object.keys(S.swb.raks[r]).length; }), ok = 0, gagal = 0;
   var next = function(){
     if (!R.length) { swBufSimpan.busy = false; toast(ok ? '✔ ' + ok + ' lokasi tersimpan' + (gagal ? ' · ' + gagal + ' menunggu sinyal' : '') : 'Belum tersimpan — dicoba lagi saat ada sinyal', 4000); snd(gagal ? 'err' : 'ok'); swRender(); return; }
     var rak = R.shift(), add = S.swb.raks[rak];
-    call('sw_rak_get', { p_sesi: S.sx.sesi, p_rak: rak }).then(function(cur){
+    var ses = S.swb.sesi;
+    call('sw_rak_get', { p_sesi: ses, p_rak: rak }).then(function(cur){
       var m = {}, ord = []; (cur.items || []).forEach(function(x){ m[x.sku] = x.qty; ord.push(x.sku); });
       Object.keys(add).forEach(function(k){ if (m[k] == null) { m[k] = 0; ord.push(k); } m[k] += add[k]; });
       var items = ord.map(function(k){ return { sku: k, qty: m[k] }; });
-      return call('sw_save', { p_sesi: S.sx.sesi, p_rak: rak, p_items: items }).then(function(r){
+      return call('sw_save', { p_sesi: ses, p_rak: rak, p_items: items }).then(function(r){
         delete S.swb.raks[rak]; ls('wk_swb', S.swb); ok++;
-        var L = (S.sw.raks = S.sw.raks || []), z = L.filter(function(y){ return y.sesi === S.sx.sesi && y.rak === rak; })[0];
-        if (!z) { z = { sesi: S.sx.sesi, rak: rak }; L.push(z); } Object.assign(z, { pcs: r.pcs, pic: S.me.nama, waktu: new Date().toLocaleString('id-ID'), pend: true, err: null });
+        var L = (S.sw.raks = S.sw.raks || []), z = L.filter(function(y){ return y.sesi === ses && y.rak === rak; })[0];
+        if (!z) { z = { sesi: ses, rak: rak }; L.push(z); } Object.assign(z, { pcs: r.pcs, pic: S.me.nama, waktu: new Date().toLocaleString('id-ID'), pend: true, err: null });
       });
     }).catch(function(e){ gagal++; if (e.code !== 'NET') toast('Lokasi ' + rak + ': ' + e.message, 5000); }).then(next);
   };
   next();
 }
-window.addEventListener('online', function(){ if (S.tab === 'sw' && swBufN()) swBufSimpan(null); });
+window.addEventListener('online', function(){ if (S.token && swBufN()) setTimeout(function(){ swBufSimpan(null); }, 1500); });
 function swBuka(rak){
   rak = up(rak); if (!rak) return; if (!S.sx.sesi) return toast('Pilih sesi dulu.');
-  S.sx.rak = rak; S.sx.items = {}; S.sx.order = []; S.sx.sistem = []; S.sx.dirty = 0; S.sx.loading = true; swScanRender();
+  S.sx.rak = rak; S.sx.items = {}; S.sx.order = []; S.sx.sistem = []; S.sx.dirty = 0; S.sx.loading = true; S.sx.blind = false; swScanRender();
   call('sw_rak_get', { p_sesi: S.sx.sesi, p_rak: rak }).then(function(r){
-    S.sx.loading = false; (r.items || []).forEach(function(x){ S.sx.items[x.sku] = x.qty; S.sx.order.push(x.sku); }); S.sx.sistem = r.sistem || []; swScanRender();
-  }).catch(function(e){ S.sx.loading = false; toast(e.code === 'NET' ? 'Offline – mulai scan dari kosong' : e.message, 4000); swScanRender(); });
+    S.sx.loading = false; S.sx.blind = false; (r.items || []).forEach(function(x){ S.sx.items[x.sku] = x.qty; S.sx.order.push(x.sku); }); S.sx.sistem = r.sistem || []; swScanRender();
+  }).catch(function(e){ S.sx.loading = false; if (e.code === 'NET' || SIBUK_RE.test(e.message || '')) S.sx.blind = true; toast(S.sx.blind ? 'Offline – scan tetap jalan, hasilnya DITAMBAHKAN ke isi rak saat sinyal kembali' : e.message, 4500); swScanRender(); });
 }
 function swAdd(code, q){
   var c = up(code); if (!c) return;
@@ -809,6 +810,7 @@ function swScanRender(){
     '<div class="cnt-top" style="margin-top:10px"><div class="search">' + svg('search') + '<input id="sxQ" placeholder="Scan barang (1 scan = +1)" autocomplete="off"></div><button class="scan-btn" id="sxScan">' + svg('scan') + '<span>Scan</span></button></div>' +
     '<div class="small muted" style="margin-top:8px">Kamera tetap terbuka: arahkan ke barcode berikutnya, tiap barcode baru dihitung +1.</div></div>' +
     (S.sx.loading ? loading() : '') +
+    (S.sx.blind ? '<div class="note warn small" style="margin:10px 0">📴 Mode offline: isi lama rak ini belum bisa dimuat. Hasil scan di sini disimpan di HP dan <b>ditambahkan</b> ke isi rak (tidak menimpa) begitu sinyal kembali.</div>' : '') +
     keys.map(function(k){ var y = sis[k]; return '<div class="sw-it"><div class="s">' + esc(k) + (y != null ? '<div class="small" style="font-weight:600;color:' + (y === S.sx.items[k] ? 'var(--ok)' : 'var(--warn)') + '">sistem ' + y + '</div>' : (S.sx.sistem.length ? '<div class="small" style="font-weight:600;color:var(--bad)">tidak ada di sistem rak ini</div>' : '')) + '</div>' +
       '<button class="btn sm" onclick="swMin(\'' + esc(k) + '\')">−</button><div class="q">' + S.sx.items[k] + '</div><button class="btn sm" onclick="swAdd(\'' + esc(k) + '\')">+</button><button class="btn sm" onclick="swQty(\'' + esc(k) + '\')">✎</button></div>'; }).join('') +
     (miss.length ? '<div class="sec">Ada di sistem, belum ketemu (' + miss.length + ')</div>' + miss.map(function(x){ return '<div class="sw-it" style="opacity:.75"><div class="s">' + esc(x.sku) + '</div><div class="q" style="color:var(--bad)">' + x.qty + '</div></div>'; }).join('') : '') +
@@ -819,6 +821,16 @@ function swScanRender(){
   $('sxClr').onclick = function(){ if (!confirm('Kosongkan hasil scan rak ' + S.sx.rak + '?')) return; S.sx.items = {}; S.sx.order = []; S.sx.dirty++; swScanRender(); };
   $('sxSave').onclick = function(){
     var items = S.sx.order.filter(function(k){ return S.sx.items[k]; }).map(function(k){ return { sku: k, qty: S.sx.items[k] }; }), b = this;
+    if (S.sx.blind) {   // 30/12: rak dibuka offline → jangan timpa isi lama; simpan sebagai TAMBAHAN di HP, digabung saat online
+      if (!items.length) return toast('Belum ada scan.');
+      if (S.swb.sesi !== S.sx.sesi) { if (swBufN() && !confirm('Ada scan sesi lain yang belum terkirim. Buang?')) return; S.swb = { sesi: S.sx.sesi, raks: {}, log: [] }; }
+      var bx = S.swb.raks[S.sx.rak] = S.swb.raks[S.sx.rak] || {};
+      items.forEach(function(x){ bx[x.sku] = (bx[x.sku] || 0) + x.qty; });
+      ls('wk_swb', S.swb);
+      swSaved(items.reduce(function(a, x){ return a + x.qty; }, 0), items.length, true);
+      if (navigator.onLine) swBufSimpan(null);
+      return;
+    }
     busy(b, true, 'Menyimpan…');
     kirim('sw_save', { p_sesi: S.sx.sesi, p_rak: S.sx.rak, p_items: items }, 'Sweeping ' + S.sx.rak).then(function(r){ scanFb('ok', 'tersimpan'); swSaved(r.pcs, r.sku, false); })
       .catch(function(e){ if (e.code === 'QUEUED') { swSaved(items.reduce(function(a, x){ return a + x.qty; }, 0), items.length, true); return; } busy(b, false); toast(e.message, 6000); });
