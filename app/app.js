@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.33';
+var APP_VER = '1.9.34';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -898,7 +898,7 @@ function swScanRender(){
     (miss.length ? '<div class="sec">Ada di sistem, belum ketemu (' + miss.length + ')</div>' + miss.map(function(x){ return '<div class="sw-it" style="opacity:.75"><div class="s">' + esc(x.sku) + '</div><div class="q" style="color:var(--bad)">' + x.qty + '</div></div>'; }).join('') : '') +
     '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn danger" id="sxClr">Kosongkan</button><button class="btn pri" id="sxSave" style="flex:1;justify-content:center">Simpan rak ' + esc(S.sx.rak) + '</button></div>';
   $('swBack').onclick = function(){ if (S.sx.dirty && !confirm('Hasil scan rak ini belum disimpan. Tinggalkan?')) return; S.sx.rak = ''; setTitle('Sweeping', ''); swRender(); };
-  $('sxQ').onkeydown = function(e){ if (e.key === 'Enter') { var v = this.value; this.value = ''; swAdd(v); beep(); setTimeout(function(){ $('sxQ') && $('sxQ').focus(); }, 50); } };
+  $('sxQ').onkeydown = function(e){ if (e.key === 'Enter') { var v = this.value; this.value = ''; pdaPecah(up(String(v || '').trim())).forEach(function(k){ swAdd(k); }); beep(); setTimeout(function(){ $('sxQ') && $('sxQ').focus(); }, 50); } };
   $('sxScan').onclick = function(){ openCam(function(c){ var r = swAdd(c); return r ? '✔ ' + r : null; }, true); };
   $('sxClr').onclick = function(){ if (!confirm('Kosongkan hasil scan rak ' + S.sx.rak + '?')) return; S.sx.items = {}; S.sx.order = []; S.sx.dirty++; swScanRender(); };
   $('sxSave').onclick = function(){
@@ -930,7 +930,8 @@ function swQty(k){ var v = prompt('Qty ' + k, S.sx.items[k]); if (v === null) re
 /* ---------- Mode PDA (scanner bawaan Zebra / Honeywell, keyboard wedge) ----------
    Alur: scan LOKASI → scan barang (1 scan = +1 pasang) → scan lokasi berikutnya (lokasi sebelumnya otomatis disimpan). */
 var PDA = { on: false, rak: '', last: '', lastRak: false, buf: '', t: null, at: 0, log: [] };
-PDA.pre = ls('wk_pda_pre') || [];   // awalan kode lokasi yang ditandai manual ("Jadikan lokasi")
+var PDA_SKU_PRE = ['FY-', 'HD-'];   // 30/12: awalan SKU sepatu, tidak boleh jadi awalan lokasi
+PDA.pre = (ls('wk_pda_pre') || []).filter(function(x){ return PDA_SKU_PRE.indexOf(x) < 0; }); ls('wk_pda_pre', PDA.pre);   // awalan kode lokasi yang ditandai manual ("Jadikan lokasi")
 function pdaIsRak(c){ PDA.via = ''; if (swIsRak(c)) return true; for (var i = 0; i < PDA.pre.length; i++) { if (c.indexOf(PDA.pre[i]) === 0) { PDA.via = PDA.pre[i]; return true; } } return false; }
 /** 30/12: kode barang terlanjur dianggap LOKASI karena awalannya pernah ditandai "Ini lokasi" → hapus awalan itu & jadikan barang di lokasi sebelumnya. */
 function pdaJadiBarang(){
@@ -946,8 +947,17 @@ function pdaStart(){
   PDA.on = true; PDA.rak = ''; PDA.last = ''; PDA.log = []; pdaRender();
 }
 function pdaStop(){ PDA.on = false; PDA.rak = ''; swBufSimpan(null); }
+/** 30/12: scanner PDA kadang mengirim 2–3 kode tanpa Enter (mis. "GE-C2-14-2-1FY-FION-TAN0-36", "FY-X-39FY-X-39") → pecah jadi beberapa scan. */
+function pdaPecah(c){
+  c = String(c || ''); var m = c.match(/^(.{6,}?)\1+$/);
+  if (m) { var a = []; for (var i = 0; i < c.length / m[1].length; i++) a.push(m[1]); return a; }
+  var out = [], last = 0, re = /[0-9](?=(?:FY|HD|GE|GA|GC|PF|STORAGE)-)/g, x;
+  while ((x = re.exec(c))) { out.push(c.slice(last, x.index + 1)); last = x.index + 1; }
+  out.push(c.slice(last)); return out.filter(Boolean);
+}
 function pdaHit(code){
   var c = up(String(code || '').trim()); if (!c || !PDA.on || S.tab !== 'sw') return;
+  var pc = pdaPecah(c); if (pc.length > 1) { toast('Scan menempel dipecah: ' + pc.length + ' kode', 2000); pc.forEach(function(k){ pdaHit(k); }); return; }
   if (pdaIsRak(c)) {
     if (c === PDA.rak) { snd('half'); return; }
     var lama = PDA.rak; PDA.rakLama = lama; PDA.rakVia = PDA.via; PDA.rak = c; PDA.last = c; PDA.lastRak = true; snd('ok');
@@ -971,6 +981,7 @@ function pdaJadiLokasi(){
   var c = PDA.last; if (!c || PDA.lastRak) return;
   if (PDA.rak) { var x = S.swb.raks[PDA.rak]; if (x && x[c]) { x[c]--; if (!x[c]) delete x[c]; } PDA.log = PDA.log.filter(function(l){ return l[1] !== c; }); }
   var m = c.match(/^[A-Z]+[-_ ]?/); var p = m ? m[0] : c;
+  if (PDA_SKU_PRE.indexOf(p) >= 0) { snd('err'); toast('Kode berawalan "' + p + '" adalah SKU sepatu (barang), tidak bisa dijadikan lokasi. Scan label rak-nya.', 5000); return; }
   if (!confirm('Semua kode berawalan "' + p + '" akan dianggap LOKASI (bukan barang). Lanjut?')) return;
   if (PDA.pre.indexOf(p) < 0) { PDA.pre.push(p); ls('wk_pda_pre', PDA.pre); }
   toast('Kode berawalan "' + p + '" sekarang dianggap LOKASI', 3500);
