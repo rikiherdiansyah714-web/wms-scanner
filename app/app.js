@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.18';
+var APP_VER = '1.9.19';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -150,7 +150,7 @@ function go(t, fresh){
 }
 function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
-  S.queue = ls('wk_queue') || []; qBadge(); net();
+  S.queue = ls('wk_queue') || []; qBadge(); net(); S.cnt.mode = ls('wk_cmode') || '';
   var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, lok: /^(superadmin|supervisor|inventory)$/.test(m.role), spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
   go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false); rakLoad(false);
 }
@@ -227,10 +227,14 @@ function kindLbl(k){ return ({ RECEIVE: 'Receiving', PUTAWAY: 'Putaway', GRN_SAV
    ===================================================================== */
 var CF = [['belum', 'Belum'], ['sudah', 'Sudah'], ['selisih', 'Selisih'], ['gtin', 'Butuh GTIN'], ['semua', 'Semua']];
 function cStOf(it){ return it.fis == null ? '' : it.st || (it.fis === it.sys ? 'Match' : it.fis > it.sys ? 'Over' : 'Short'); }
+function cPtn(it){ return !!it.ambil || /PAKET TIDAK NORMAL/i.test(it.src || ''); }
+function cMode(){ return S.cnt.mode === 'ptn' ? 'ptn' : ''; }
+function cBase(){ var p = cMode() === 'ptn'; return S.cnt.items.filter(function(it){ return cPtn(it) === p; }); }
 function cInF(it, f){ var st = cStOf(it); return f === 'semua' || (f === 'belum' && !st) || (f === 'sudah' && st) || (f === 'selisih' && st && st !== 'Match') || (f === 'gtin' && it.need_gtin && !it.gtin_in); }
 function pgCount(){
-  setTitle('Counting', 'Daily cycle count');
-  $('page').innerHTML = '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="cq" placeholder="Scan / ketik rak, SKU atau GTIN" autocomplete="off" value="' + esc(S.cnt.q) + '"></div><button class="scan-btn" id="cScan">' + svg('scan') + '<span>Scan</span></button></div>' +
+  var PT = cMode() === 'ptn';
+  setTitle(PT ? 'Paket TN' : 'Counting', PT ? 'Counting SKU paket tidak normal' : 'Daily cycle count');
+  $('page').innerHTML = (PT ? '<div class="note warn" style="margin-bottom:10px"><b>Counting paket tidak normal</b> – cari & hitung SKU yang ditunggu pesanan. Hasilnya <b>tidak</b> masuk hasil DCC reguler.</div>' : '') + '<div class="cnt-bar"><div class="cnt-top"><div class="search">' + svg('search') + '<input id="cq" placeholder="Scan / ketik rak, SKU atau GTIN" autocomplete="off" value="' + esc(S.cnt.q) + '"></div><button class="scan-btn" id="cScan">' + svg('scan') + '<span>Scan</span></button></div>' +
     '<div class="bar"><div id="cBar" style="width:0"></div></div><div class="prog-line"><span id="cInfo">–</span><button class="btn sm" id="cAdd">＋ SKU</button></div><div class="chips" id="cChips" style="margin-top:10px"></div></div><div id="cList">' + loading() + '</div>';
   $('cq').oninput = function(){ S.cnt.q = this.value; cRender(); };
   $('cq').onkeydown = function(e){ if (e.key === 'Enter') cCari(this.value); };
@@ -254,10 +258,10 @@ function cHariIni(){ return new Date(Date.now() + 7 * 3600e3).toISOString().slic
 function cLama(){ return !!(S.cnt.tgl && S.cnt.items.length && String(S.cnt.tgl).slice(0, 10) !== cHariIni()); }
 function cRender(){
   if (!$('cList')) return;
-  var I = S.cnt.items, nn = {}; CF.forEach(function(f){ nn[f[0]] = I.filter(function(it){ return cInF(it, f[0]); }).length; });
+  var PT = cMode() === 'ptn', I = cBase(), nn = {}; CF.forEach(function(f){ nn[f[0]] = I.filter(function(it){ return cInF(it, f[0]); }).length; });
   $('cBar').style.width = (I.length ? Math.round(nn.sudah / I.length * 100) : 0) + '%';
   $('cInfo').textContent = (S.cnt.tgl || '-') + ' · ' + nn.sudah + ' / ' + I.length + ' baris';
-  setTitle('Counting', (S.cnt.tgl || '') + ' · ' + nn.sudah + '/' + I.length + ' baris');
+  setTitle(PT ? 'Paket TN' : 'Counting', (S.cnt.tgl || '') + ' · ' + nn.sudah + '/' + I.length + ' baris');
   $('cChips').innerHTML = CF.map(function(f){ return '<button class="chip' + (S.cnt.f === f[0] ? ' on' : '') + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + nn[f[0]] + '</span></button>'; }).join('');
   var q = up(S.cnt.q), L = I.filter(function(it){ return cInF(it, S.cnt.f) && (!q || (up(it.rak) + ' ' + up(it.sku) + ' ' + up(it.gtin) + ' ' + up(it.gtin_in) + ' ' + up(it.judul)).indexOf(q) >= 0); });
   var lamaH = cLama() ? '<div class="note warn" style="margin-bottom:10px"><b>⚠ Daftar lama tanggal ' + esc(String(S.cnt.tgl).slice(0, 10)) + ' – jangan dihitung.</b><br>Daftar hari ini belum dibuat supervisor. Hasil hitung dari daftar lama tidak akan masuk sistem. Tarik ke bawah untuk muat ulang setelah supervisor klik Proses.</div>' : '';
@@ -268,10 +272,10 @@ function cRender(){
       (it.pend ? '<span class="tag t-gray">⏳ di HP</span>' : it.synced === false ? '<span class="tag t-gray">↻ ke Sheet</span>' : '') + (it.sync_err ? '<span class="tag t-bad">gagal sinkron</span>' : '') + '</div></div>' +
       '<div class="qb"><div class="l">Sistem</div><div class="v">' + it.sys + '</div><div class="small muted">' + esc(it.wh || '') + '</div></div></div>';
   }).join('') + '</div>' + (L.length > 250 ? '<div class="muted small" style="text-align:center;margin-top:8px">+' + (L.length - 250) + ' lagi – persempit pencarian</div>' : '')
-  : '<div class="card empty">' + (!I.length ? 'Belum ada daftar hitung hari ini.' : q ? '<b style="color:var(--ink)">“' + esc(S.cnt.q) + '” tidak ada di daftar hari ini.</b><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm pri" onclick="cAddOpen(S.cnt.q)">Cari di stok &amp; tambah</button><button class="btn sm" onclick="S.cnt.q=\'\';$(\'cq\').value=\'\';cRender()">Hapus pencarian</button></div>' : 'Tidak ada baris di filter ini.') + '</div>');
+  : '<div class="card empty">' + (!I.length ? (PT ? 'Tidak ada SKU paket tidak normal hari ini.' : 'Belum ada daftar hitung hari ini.') : q ? '<b style="color:var(--ink)">“' + esc(S.cnt.q) + '” tidak ada di daftar hari ini.</b><div style="margin-top:10px;display:flex;gap:8px;justify-content:center"><button class="btn sm pri" onclick="cAddOpen(S.cnt.q)">Cari di stok &amp; tambah</button><button class="btn sm" onclick="S.cnt.q=\'\';$(\'cq\').value=\'\';cRender()">Hapus pencarian</button></div>' : 'Tidak ada baris di filter ini.') + '</div>');
 }
 function cCari(code){
-  var c = up(code); if (!c) return; var I = S.cnt.items;
+  var c = up(code); if (!c) return; var I = cBase();
   var byRak = I.filter(function(it){ return up(it.rak) === c; });
   if (byRak.length) { S.cnt.q = code; $('cq').value = code; S.cnt.f = 'semua'; cRender(); if (byRak.length === 1) cOpen(byRak[0].id); return; }
   var m = I.filter(function(it){ return up(it.sku) === c || up(it.gtin) === c || up(it.gtin_in) === c; });
@@ -1540,6 +1544,7 @@ IC.fl = '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><circle c
 IC.foto = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>';
 IC.dash = '<path d="M4 13h6V4H4zM14 20h6V11h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>';
 IC.x = '<path d="M6 6l12 12M18 6 6 18"/>';
+IC.box = '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/><path d="M16 10.5 8 6"/>';
 IC.sun = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 
 /* ---------- menu samping ---------- */
@@ -1548,6 +1553,7 @@ function menuGrup(){
   G.push({ nm: 'Utama', c: '#6366f1', it: [['home', 'Beranda', 'home']] });
   var inv = [];
   if (m.count) inv.push(['count', 'Counting (DCC)', 'count']);
+  if (m.count) inv.push(['count:ptn', 'Counting Paket Tidak Normal', 'box']);
   if (m.count) inv.push(['fl', 'Final Lost', 'fl']);
   if (m.lok) inv.push(['lok', 'Label & mapping lokasi', 'lok']);
   if (m.sw) inv.push(['sw', 'Sweeping', 'sw']);
@@ -1557,7 +1563,7 @@ function menuGrup(){
   G.push({ nm: 'Lainnya', c: '#64748b', it: [['chat', 'Chat Team', 'chat'], ['akun', 'Akun & pengaturan', 'akun']] });
   return G;
 }
-function menuAktif(k){ var p = k.split(':'); return p[0] === S.tab && (!p[1] || (S.ib && S.ib.seg === p[1])); }
+function menuAktif(k){ var p = k.split(':'); if (p[0] === 'count') return S.tab === 'count' && (p[1] === 'ptn') === (cMode() === 'ptn'); return p[0] === S.tab && (!p[1] || (S.ib && S.ib.seg === p[1])); }
 function menuBuka(){
   var m = S.me || {}, rol = ({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role || '';
   var d = $('drawer'); if (!d) { d = document.createElement('div'); d.id = 'drawer'; document.body.appendChild(d); }
@@ -1577,7 +1583,7 @@ function menuBuka(){
   d.classList.add('on'); document.body.style.overflow = 'hidden';
 }
 function menuTutup(){ var d = $('drawer'); if (d) d.classList.remove('on'); document.body.style.overflow = ''; }
-function menuGo(k){ menuTutup(); var p = k.split(':'); if (p[1]) { S.ib.seg = p[1]; S.ib.po = ''; S.ib.q = ''; } go(p[0], !!p[1]); }
+function menuGo(k){ menuTutup(); var p = k.split(':'); if (p[0] === 'count') { S.cnt.mode = p[1] === 'ptn' ? 'ptn' : ''; S.cnt.q = ''; ls('wk_cmode', S.cnt.mode); go('count', true); return; } if (p[1]) { S.ib.seg = p[1]; S.ib.po = ''; S.ib.q = ''; } go(p[0], !!p[1]); }
 
 /* bawah: maksimal 4 pintasan + tombol Menu */
 TABS = [['home', 'Beranda', 'home'], ['count', 'Counting', 'count'], ['inb', 'Inbound', 'inb'], ['sw', 'Sweeping', 'sw'], ['fl', 'Final Lost', 'fl'], ['lok', 'Label', 'lok'], ['ob', 'Instan', 'out'], ['chat', 'Chat', 'chat'], ['akun', 'Akun', 'akun']];
@@ -1589,7 +1595,7 @@ renderTabs = function(){
   $('tabs').innerHTML = bawah.map(function(t){ return '<button data-t="' + t[0] + '" class="' + (S.tab === t[0] ? 'on' : '') + '" style="position:relative">' + svg(t[2]) + t[1] + (t[0] === 'chat' && CT.unread ? '<span class="chat-badge" style="top:2px;right:calc(50% - 22px)">' + (CT.tag ? '@' : CT.unread > 9 ? '9+' : CT.unread) + '</span>' : '') + '</button>'; }).join('') +
     '<button data-t="__menu" style="position:relative">' + svg('menu') + 'Menu' + (CT.unread && bawah.map(function(t){ return t[0]; }).indexOf('chat') < 0 ? '<span class="chat-badge" style="top:2px;right:calc(50% - 22px)">•</span>' : '') + '</button>';
 };
-$('tabs').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; if (b.dataset.t === '__menu') menuBuka(); else go(b.dataset.t); };
+$('tabs').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; if (b.dataset.t === '__menu') menuBuka(); else { if (b.dataset.t === 'count' && S.tab !== 'count') { S.cnt.mode = ''; ls('wk_cmode', ''); } go(b.dataset.t); } };
 var _go0 = go;
 go = function(t, fresh){
   if (t === 'fl') {
