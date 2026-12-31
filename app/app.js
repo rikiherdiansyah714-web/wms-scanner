@@ -6,7 +6,7 @@
 var SUPA_URL = 'https://tbvhqjseaknajkbhwooj.supabase.co';
 var SUPA_ANON = 'sb_publishable_Ki2d9vzSYYQ2ZpY3g9muEQ_C-m9tvHS';
 var WEB_LAMA = 'https://script.google.com/a/macros/verticalindonesia.id/s/AKfycbxweME5SrVVikEVqQyoyHciAZWdy16Ht27ONuUp6FcbIr2bxfrv4gu2b_6YqaQRX_g/exec';
-var APP_VER = '1.9.35';
+var APP_VER = '1.9.36';
 var VLOGO = '<svg viewBox="0 0 64 64"><path fill="#191973" d="M9.5 4H35l2.5-3 3.5 3.5H54.5Q56 4.5 56 6v54.5Q56 62 54.5 62h-45Q8 62 8 60.5V5.5Q8 4 9.5 4z"/><path fill="#fff" d="M38 0 48.5 14.5h-5.6V44.5L9 62.5 32.6 43V14.5H26.8z"/></svg>';
 document.querySelectorAll('[data-vlogo]').forEach(function(e){ e.innerHTML = VLOGO; });
 
@@ -172,7 +172,7 @@ function go(t, fresh){
 function start(){
   $('vLogin').classList.add('hide'); $('vApp').classList.remove('hide'); $('tabs').classList.remove('hide');
   S.queue = ls('wk_queue') || []; qBadge(); net(); S.cnt.mode = ls('wk_cmode') || '';
-  var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: true, lok: /^(superadmin|supervisor|inventory)$/.test(m.role), rp: /^(superadmin|supervisor|inventory)$/.test(m.role), spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
+  var m = S.me || {}; S.me = Object.assign({ count: /^(superadmin|supervisor|inventory)$/.test(m.role), inb: /^(superadmin|supervisor|spvinb|inbound)$/.test(m.role), sw: m.role !== 'picker', lok: /^(superadmin|supervisor|inventory)$/.test(m.role), rp: /^(superadmin|supervisor|inventory)$/.test(m.role), spv: /^(superadmin|supervisor|spvinb)$/.test(m.role) }, m);
   go(ls('wk_tab') || 'home'); flush(); SY.ver = null; syncCek(false); rakLoad(false);
 }
 
@@ -313,7 +313,7 @@ function homeRender(){
       dvBars(r7, sg[2], 210, 360) + '<div class="small muted" style="margin-top:6px">Ketuk batang untuk lihat angka per hari.</div></div>';
   } else if (!S.tren) trHtml = '<div class="sec">Tren 7 hari</div><div class="card">' + loading() + '</div>';
   var pc = c.total ? Math.round(c.done / c.total * 100) : 0;
-  $('page').innerHTML = '<div class="hero hero2"><div class="hi">' + sapa + ',</div><h1>' + esc(m.nama) + '</h1><div class="r">' + esc(({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role) + ' · sinkron Sheet ' + (SY.d && SY.d.beat && SY.d.beat.tick ? agoTxt(SY.d.beat.tick.detik) : esc(h.sync || '-')) + '</div>' +
+  $('page').innerHTML = '<div class="hero hero2"><div class="hi">' + sapa + ',</div><h1>' + esc(m.nama) + '</h1><div class="r">' + esc(({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound', picker: 'Picker' })[m.role] || m.role) + ' · sinkron Sheet ' + (SY.d && SY.d.beat && SY.d.beat.tick ? agoTxt(SY.d.beat.tick.detik) : esc(h.sync || '-')) + '</div>' +
       (hs.length ? '<div class="hs">' + hs.slice(0, 3).map(function(x){ return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b><em>' + x[2] + '</em></div>'; }).join('') + '</div>' : '') + '</div>' +
     (S.queue.length ? '<div class="note warn" style="margin-bottom:12px">' + S.queue.length + ' input masih di HP (belum terkirim). Tekan ↻ di atas saat ada sinyal.</div>' : '') +
     (gagal.length ? '<div class="note warn" style="margin-bottom:12px"><b>' + gagal.length + ' input gagal masuk Google Sheet</b>' + gagal.map(function(g){ return '<div class="small" style="margin-top:4px">' + esc(g.jam) + ' · ' + esc(kindLbl(g.kind)) + ' ' + esc(g.ref) + ' — ' + esc(g.msg) + '</div>'; }).join('') + '<div class="small" style="margin-top:6px">Perbaiki lewat menu yang sama, lalu simpan ulang.</div></div>' : '') +
@@ -1066,7 +1066,7 @@ document.addEventListener('keydown', function(e){
    CHAT TEAM – satu grup dengan web lama (VERTICAL WMS KAPUK)
    ===================================================================== */
 var CT = { rows: [], seen: ls('wk_chat_seen') || 0, foto: {}, users: null, timer: null, more: false, unread: 0, tag: false, pFoto: null };
-var CT_ROLE = { superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Spv Inbound', inventory: 'Inventory', inbound: 'Inbound' };
+var CT_ROLE = { superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Spv Inbound', inventory: 'Inventory', inbound: 'Inbound', picker: 'Picker' };
 function chatStop(){ if (CT.timer) { clearInterval(CT.timer); CT.timer = null; } }
 function chatKenaTag(m){ var t = String(m.msg || '').toLowerCase(), me = ((S.me && S.me.nama) || '').toLowerCase(); return t.indexOf('@semua') >= 0 || (me && t.indexOf('@' + me) >= 0); }
 /** dipanggil saat versi chat berubah (cek 10 dtk): pesan baru dari orang lain → suara + badge + notifikasi */
@@ -1790,7 +1790,7 @@ function menuGrup(){
 }
 function menuAktif(k){ var p = k.split(':'); if (p[0] === 'count') return S.tab === 'count' && (p[1] === 'ptn') === (cMode() === 'ptn'); return p[0] === S.tab && (!p[1] || (S.ib && S.ib.seg === p[1])); }
 function menuBuka(){
-  var m = S.me || {}, rol = ({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound' })[m.role] || m.role || '';
+  var m = S.me || {}, rol = ({ superadmin: 'Superadmin', supervisor: 'Supervisor', spvinb: 'Supervisor Inbound', inventory: 'Tim Inventory', inbound: 'Tim Inbound', picker: 'Picker' })[m.role] || m.role || '';
   var d = $('drawer'); if (!d) { d = document.createElement('div'); d.id = 'drawer'; document.body.appendChild(d); }
   d.innerHTML = '<div class="dw-bg" onclick="menuTutup()"></div><aside class="dw">' +
     '<div class="dw-hd"><span class="vlogo" data-vlogo></span><div style="flex:1;min-width:0"><b>VERTICAL WMS</b><div class="small">KAPUK · v' + APP_VER + '</div></div><button class="icn dw-x" onclick="menuTutup()">' + svg('x') + '</button></div>' +
@@ -2000,6 +2000,105 @@ function ibFotoCari(put){
   });
 }
 kindLbl = (function(f){ return function(k){ return k === 'FL_RECOUNT' ? 'Final Lost' : f(k); }; })(kindLbl);
+
+/* =====================================================================
+   FEEDBACK PICKER — picker menemukan barang di rak yang salah:
+   scan barang / cari pakai foto → muncul rak dedicated PF (mapping) →
+   picker mengembalikan barangnya ke rak itu, scan rak + isi qty → kirim.
+   Inventory membuat file TF BigSeller (Pemindahan Barang) dari web.
+   ===================================================================== */
+IC.pff = '<path d="M4 4h16v12H7l-3 3z"/><path d="M9 9l2 2 4-4"/>';
+var PFF = { q: '', hasil: null, cur: null, klien: 'PAMELO VERTICAL JAKARTA', saya: null };
+TABS.push(['pff', 'Feedback Picker', 'pff']);
+(function(){
+  var t0 = tabOk; tabOk = function(t){ if (t === 'pff') return !!S.token; return t0(t); };
+  var g0 = menuGrup; menuGrup = function(){
+    var G = g0(), ob = G.filter(function(g){ return g.nm === 'Outbound'; })[0];
+    if (ob) ob.it.unshift(['pff', 'Feedback Picker', 'pff']); else G.splice(G.length - 1, 0, { nm: 'Outbound', c: '#ea580c', it: [['pff', 'Feedback Picker', 'pff']] });
+    return G;
+  };
+  var go0 = go; go = function(t, fresh){
+    if (t === 'pff') { closeCam(); closeModal(); S.tab = 'pff'; ls('wk_tab', 'pff'); renderTabs(); window.scrollTo(0, 0); chatStop(); clearInterval(OBI.t); pgPff(fresh); return; }
+    go0(t, fresh);
+  };
+  var k0 = kindLbl; kindLbl = function(k){ return k === 'PF_FB' ? 'Feedback Picker' : k0(k); };
+})();
+function pgPff(){
+  PFF.cur = null; setTitle('Feedback Picker', 'v' + APP_VER);
+  var h = '<div class="cnt-bar"><div class="small muted">Nemu barang di rak yang salah? Scan barangnya (atau foto), lihat rak dedicated PF-nya, kembalikan barang ke rak itu, lalu scan rak + isi qty.</div>' +
+    '<div class="row2" style="margin-top:10px"><input class="txt" id="pffQ" placeholder="Scan barcode / ketik SKU" autocomplete="off" value="' + esc(PFF.q) + '"><button class="btn" id="pffS">' + svg('scan') + '</button></div>' +
+    '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn sm pri" onclick="pffCari()">Cari</button><button class="btn sm" onclick="pffFoto()">📸 Cari pakai foto</button>' +
+    '<span class="small muted" style="align-self:center">Foto untuk klien:</span>' + ['PAMELO VERTICAL JAKARTA', 'MANDOM JAKARTA'].map(function(k){ return '<button class="chip' + (PFF.klien === k ? ' on' : '') + '" onclick="PFF.klien=\'' + k + '\';pgPff()">' + esc(k.replace(/ (VERTICAL )?JAKARTA$/, '')) + '</button>'; }).join('') + '</div></div>' +
+    '<div id="pffFotoBox"></div><div id="pffHasil"></div><div class="sec">Feedback saya</div><div id="pffSaya">' + loading() + '</div>';
+  $('page').innerHTML = h;
+  $('pffS').onclick = function(){ openCam(function(c){ $('pffQ').value = c; pffCari(); }); };
+  $('pffQ').onkeydown = function(e){ if (e.key === 'Enter') pffCari(); };
+  if (PFF.hasil) pffHasil(PFF.hasil);
+  pffSaya();
+}
+function pffCari(q){
+  q = (q != null ? q : ($('pffQ') ? $('pffQ').value : '')).trim(); PFF.q = q;
+  if (q.length < 3) { toast('Ketik minimal 3 huruf / scan barcode'); return; }
+  var o = $('pffHasil'); if (o) o.innerHTML = '<div class="card">' + loading('Mencari ' + esc(q) + '…') + '</div>';
+  call('pf_fb_cari', { p_q: q }).then(function(r){
+    PFF.hasil = (r && r.hasil) || [];
+    if (PFF.hasil.length === 1 && PFF.hasil[0].rak) { scanFb('ok', 'ketemu'); pffBuka(0); return; }
+    pffHasil(PFF.hasil);
+  }).catch(function(e){ if ($('pffHasil')) $('pffHasil').innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+}
+function pffHasil(L){
+  var o = $('pffHasil'); if (!o) return;
+  if (!L.length) { scanFb('err', 'tidak ada'); o.innerHTML = '<div class="card empty">SKU tidak ditemukan di data mapping. Coba ketik sebagian nama, atau pakai foto.</div>'; return; }
+  o.innerHTML = '<div class="sec">Hasil (' + L.length + ') — pilih barangnya</div>' + L.map(function(x, i){
+    return '<button class="card" style="width:100%;text-align:left;display:flex;gap:10px;align-items:center;margin-bottom:8px;font:inherit;cursor:pointer" onclick="pffBuka(' + i + ')">' + thumb(x.img) +
+      '<div style="min-width:0;flex:1"><b style="word-break:break-all">' + esc(x.nama || x.sku) + '</b><div class="small muted">' + esc(x.sku) + (x.gtin ? ' · ' + esc(x.gtin) : '') + '</div>' +
+      (x.rak ? '<div style="margin-top:4px;font-weight:800;color:var(--pri)">📍 ' + esc(x.rak) + '</div>' : '<div class="small" style="color:#b45309;margin-top:4px">Belum punya rak dedicated di mapping</div>') + '</div></button>'; }).join('');
+}
+function pffBuka(i){
+  var x = (PFF.hasil || [])[i]; if (!x) return;
+  if (!x.rak) { toast('SKU ini belum punya rak dedicated. Lapor ke supervisor.', 4000); return; }
+  PFF.cur = x; setTitle('Kembalikan barang', 'Feedback Picker');
+  $('page').innerHTML = '<button class="btn sm" onclick="pgPff()">← Cari lagi</button>' +
+    '<div class="card" style="margin-top:10px;display:flex;gap:10px;align-items:center">' + thumb(x.img) + '<div style="min-width:0"><b style="word-break:break-all">' + esc(x.nama || x.sku) + '</b><div class="small muted">' + esc(x.sku) + (x.gtin ? ' · GTIN ' + esc(x.gtin) : '') + '</div><div class="small muted">' + esc(String(x.klien || '').replace(/ (VERTICAL )?JAKARTA$/, '')) + '</div></div></div>' +
+    '<div class="card" style="margin-top:10px;text-align:center;border:2px solid var(--pri)"><div class="small muted">Taruh barang ini di rak dedicated</div><div style="font-size:26px;font-weight:900;letter-spacing:.5px;color:var(--pri);margin-top:4px">' + esc(x.rak) + '</div>' +
+    '<div class="small muted" style="margin-top:6px">Stok sistem di rak ini: ' + fmt(x.stok_map || 0) + (x.stok_lain ? ' · tercatat juga di: ' + esc(x.stok_lain) : '') + '</div></div>' +
+    '<div class="card" style="margin-top:10px"><label class="small" style="font-weight:700;color:var(--ink2);display:block">Scan label rak setelah barang ditaruh</label>' +
+    '<div class="row2"><input class="txt" id="pffR" placeholder="Scan / ketik rak" autocomplete="off"><button class="btn" id="pffRS">' + svg('scan') + '</button></div>' +
+    '<button class="btn sm" style="margin-top:6px" onclick="$(\'pffR\').value=PFF.cur.rak">Pilih ' + esc(x.rak) + '</button>' +
+    '<label class="small" style="font-weight:700;color:var(--ink2);display:block;margin-top:12px">Qty yang dikembalikan</label><input class="txt" id="pffN" inputmode="numeric" value="1">' +
+    '<button class="btn pri" style="width:100%;margin-top:14px" onclick="pffKirim()">Kirim feedback</button></div>';
+  $('pffRS').onclick = function(){ openCam(function(c){ $('pffR').value = rakBersih(c); }); };
+}
+function pffKirim(){
+  var x = PFF.cur; if (!x) return pgPff();
+  var r = $('pffR').value.trim(), q = Number($('pffN').value);
+  if (!r) { scanFb('err', 'scan rak'); toast('Scan label rak tujuan dulu.'); return; }
+  if (rakNorm(rakBersih(r)) !== rakNorm(rakBersih(x.rak))) { scanFb('err', 'rak salah'); toast('Rak salah. Taruh di ' + x.rak, 5000); return; }
+  if (!(q > 0) || q % 1 || q > 9999) { toast('Isi qty 1 – 9999'); return; }
+  var body = { p_sku: x.sku, p_rak: x.rak, p_qty: q, p_cid: 'F' + uid().replace(/-/g, '').slice(0, 20) };
+  var selesai = function(lokal){ scanFb('ok', 'terkirim'); toast(lokal ? 'Tersimpan di HP, dikirim saat ada sinyal.' : 'Terkirim: ' + q + ' pcs ' + x.sku + ' → ' + x.rak, 4000); PFF.q = ''; PFF.hasil = null; pgPff(); };
+  kirim('pf_fb_kirim', body, 'Feedback ' + x.sku).then(function(){ selesai(false); }).catch(function(e){ if (e.code === 'QUEUED') selesai(true); else toast(e.message, 6000); });
+}
+function pffSaya(){
+  call('pf_fb_saya').then(function(r){
+    var o = $('pffSaya'); if (!o) return; var L = (r && r.rows) || [];
+    var st = { BARU: ['Menunggu TF', '#b45309'], FILE: ['File TF dibuat', '#2563eb'], SELESAI: ['Sudah TF', '#16a34a'], BATAL: ['Dibatalkan', '#64748b'] };
+    o.innerHTML = L.length ? L.map(function(x){ var s = st[x.status] || [x.status, '#64748b']; return '<div class="card" style="margin-bottom:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b style="word-break:break-all">' + esc(x.nama || x.sku) + '</b><b>' + fmt(x.qty) + ' pcs</b></div><div class="small muted">→ ' + esc(x.rak_map) + ' · ' + esc(x.jam) + ' · <span style="color:' + s[1] + ';font-weight:700">' + s[0] + '</span></div></div>'; }).join('') : '<div class="card empty">Belum ada feedback 3 hari terakhir.</div>';
+  }).catch(function(){ var o = $('pffSaya'); if (o) o.innerHTML = '<div class="small muted">Riwayat belum bisa dimuat.</div>'; });
+}
+function pffFoto(){
+  var box = $('pffFotoBox'); if (!box) return;
+  fotoInline('pffFotoBox', function(foto){
+    box = $('pffFotoBox'); if (!box) return;
+    box.innerHTML = '<div class="card">' + loading('AI membaca foto & mencari SKU… (±10–30 detik)') + '</div>';
+    edgeFn('lok-foto', { token: S.token, klien: PFF.klien, foto: foto }).then(function(r){
+      box = $('pffFotoBox'); if (!box) return;
+      if (!r || !r.sku) { scanFb('err', 'tidak ketemu'); var b = (r && r.baca) || {}; box.innerHTML = '<div class="note warn">SKU belum ketemu dari foto. Terbaca: ' + esc([b.merek, b.nama, b.varian, b.ukuran].filter(Boolean).join(' · ') || '-') + '. Coba foto ulang atau ketik SKU.</div>'; return; }
+      box.innerHTML = (r.yakin < 70 ? '<div class="note warn small">Keyakinan AI ' + r.yakin + '% — cocokkan dengan mata.</div>' : '');
+      if ($('pffQ')) $('pffQ').value = r.sku; pffCari(r.sku);
+    }).catch(function(e){ box = $('pffFotoBox'); if (box) box.innerHTML = '<div class="note warn">' + esc(e.message) + '</div>'; });
+  });
+}
 
 /* ---------- mulai ---------- */
 S.token = ls('wk_tok') || ls('ct_tok'); S.me = ls('wk_me') || ls('ct_me');
